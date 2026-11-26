@@ -54,6 +54,12 @@ class GeneratorTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             simulate_bernoulli_hawkes(mu=0.30, excitation_mass=0.80)
 
+    def test_hawkes_reports_infinite_and_finite_mass_separately(self) -> None:
+        result = simulate_bernoulli_hawkes(n_days=100, seed=17)
+        self.assertEqual(result.parameters["infinite_kernel_mass"], 0.40)
+        expected_finite = 0.40 * (1.0 - 0.85**60)
+        self.assertAlmostEqual(result.parameters["finite_kernel_mass"], expected_finite)
+
     def test_garch_variance_is_positive(self) -> None:
         result = simulate_garch11(n_days=2_000, seed=8)
         self.assertTrue(np.all(result.latent["conditional_variance"] > 0.0))

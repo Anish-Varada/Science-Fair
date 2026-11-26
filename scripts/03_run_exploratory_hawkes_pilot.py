@@ -29,41 +29,33 @@ import matplotlib  # noqa: E402
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-from src import (  # noqa: E402
-    simulate_bernoulli_hawkes,
-    simulate_fractional_volatility,
-    simulate_garch11,
-    simulate_independent_normal_returns,
-    simulate_two_state_hmm,
-    threshold_absolute_returns,
+from src.experiment_design import (  # noqa: E402
+    GENERATORS,
+    event_sequence,
+    experiment_seed,
 )
 from src.fano import fano_curve  # noqa: E402
-from src.fit_hawkes import fit_bernoulli_hawkes  # noqa: E402
-
-
-GENERATORS = (
-    ("Independent", simulate_independent_normal_returns),
-    ("True Hawkes", simulate_bernoulli_hawkes),
-    ("GARCH(1,1)", simulate_garch11),
-    ("Fractional volatility", simulate_fractional_volatility),
-    ("Two-state HMM", simulate_two_state_hmm),
+from src.experiment_config import (  # noqa: E402
+    CANDIDATE_CONFIG,
+    FROZEN_CONFIG,
+    load_parameter_config,
 )
+from src.fit_hawkes import fit_bernoulli_hawkes  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--replicates", type=int, default=20)
-    parser.add_argument("--seed", type=int, default=20_261_125)
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Optional legacy seed base; omit to use the collision-proof pilot namespace.",
+    )
+    parser.add_argument(
+        "--parameter-set", choices=("initial", "candidate", "frozen"), default="initial"
+    )
     return parser.parse_args()
-
-
-def event_sequence(simulation) -> tuple[np.ndarray, float, int]:
-    if simulation.events is not None:
-        events = simulation.events
-        train_size = int(0.75 * len(events))
-        return events, float("nan"), train_size
-    converted = threshold_absolute_returns(simulation.returns)
-    return converted.events, converted.threshold, converted.train_size
 
 
 def write_csv(path: Path, rows: list[dict[str, object]]) -> None:
@@ -95,7 +87,9 @@ def summarize(rows: list[dict[str, object]]) -> list[dict[str, object]]:
     return summary
 
 
-def create_plot(path: Path, rows: list[dict[str, object]]) -> None:
+def create_plot(
+    path: Path, rows: list[dict[str, object]], *, parameter_set: str
+) -> None:
     values = [
         [float(row["E60_hat"]) for row in rows if row["generator"] == name]
         for name, _ in GENERATORS
@@ -115,13 +109,14 @@ def create_plot(path: Path, rows: list[dict[str, object]]) -> None:
 
     ax.set_ylabel(r"Fitted finite excitation mass $\widehat{E}_{60}$")
     ax.set_xlabel("Known data-generating mechanism")
+    matching_label = "Before" if parameter_set == "initial" else "After"
     fig.suptitle(
-        "Exploratory Hawkes Fits Before Burstiness Matching",
+        f"Exploratory Hawkes Fits {matching_label} Burstiness Matching",
         fontsize=16,
         y=0.98,
     )
     ax.set_title(
-        "20 pilot sequences per generator; not final experimental results",
+        "20 fresh pilot sequences per generator; not final experimental results",
         fontsize=10,
         color="#475569",
         pad=12,
@@ -139,13 +134,23 @@ def main() -> None:
     if args.replicates <= 0:
         raise ValueError("--replicates must be positive.")
 
+    if args.parameter_set == "initial":
+        parameter_config = {name: {} for name, _ in GENERATORS}
+    else:
+        config_path = CANDIDATE_CONFIG if args.parameter_set == "candidate" else FROZEN_CONFIG
+        parameter_config = load_parameter_config(config_path)["generators"]
+
     rows: list[dict[str, object]] = []
     total = len(GENERATORS) * args.replicates
     completed = 0
     for generator_index, (name, generator) in enumerate(GENERATORS):
         for replicate in range(args.replicates):
-            seed = args.seed + 10_000 * generator_index + replicate
-            simulation = generator(seed=seed)
+            seed = (
+                experiment_seed("pilot", generator_index, replicate)
+                if args.seed is None
+                else args.seed + 100_000 * generator_index + replicate
+            )
+            simulation = generator(seed=seed, **parameter_config[name])
             events, threshold, train_size = event_sequence(simulation)
             training = events[:train_size]
             test = events[train_size:]
@@ -167,7 +172,9 @@ def main() -> None:
                     "mu_hat": fit.mu,
                     "a_hat": fit.a,
                     "rho_hat": fit.rho,
+                    "rho_identified": fit.rho_identified,
                     "E60_hat": fit.excitation_mass,
+                    "zero_excitation_boundary": fit.zero_excitation_boundary,
                     "log_likelihood": fit.log_likelihood,
                     "converged": fit.converged,
                     "successful_starts": fit.successful_starts,
@@ -179,15 +186,23 @@ def main() -> None:
             completed += 1
             print(f"[{completed:3d}/{total}] {name}, replicate {replicate + 1}")
 
-    raw_path = PROJECT_ROOT / "results" / "exploratory_hawkes_pilot.csv"
-    summary_path = PROJECT_ROOT / "results" / "exploratory_hawkes_pilot_summary.csv"
-    figure_path = PROJECT_ROOT / "figures" / "exploratory_excitation_by_generator.png"
+    suffix = "" if args.parameter_set == "initial" else f"_{args.parameter_set}"
+    raw_path = PROJECT_ROOT / "results" / f"exploratory_hawkes_pilot{suffix}.csv"
+    summary_path = (
+        PROJECT_ROOT / "results" / f"exploratory_hawkes_pilot{suffix}_summary.csv"
+    )
+    figure_path = (
+        PROJECT_ROOT / "figures" / f"exploratory_excitation_by_generator{suffix}.png"
+    )
     write_csv(raw_path, rows)
     summary = summarize(rows)
     write_csv(summary_path, summary)
-    create_plot(figure_path, rows)
+    create_plot(figure_path, rows, parameter_set=args.parameter_set)
 
-    print("\nExploratory summary (not matched; not final)")
+    summary_label = (
+        "before matching" if args.parameter_set == "initial" else "after matching"
+    )
+    print(f"\nExploratory summary ({summary_label}; not final)")
     for row in summary:
         print(
             f"{row['generator']:23s} "

@@ -1,0 +1,12 @@
+{
+  "status": "frozen_null_reference",
+  "replicates": 999,
+  "seed_namespace": "null",
+  "minimum": 0.0,
+  "median": 0.023374041208575093,
+  "mean": 0.04704933442349665,
+  "order_statistic_95_percent_cutoff_for_plotting": 0.17757254264402958,
+  "zero_excitation_boundary_count": 241,
+  "converged_count": 999,
+  "decision_rule": "Use exact p_MC=(1+count(null>=observed))/(B+1); p_MC<=0.05."
+}

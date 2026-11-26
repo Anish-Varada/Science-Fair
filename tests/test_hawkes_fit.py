@@ -54,6 +54,16 @@ class HawkesFitTests(unittest.TestCase):
         true_mass = float(simulation.parameters["finite_kernel_mass"])
         self.assertAlmostEqual(fit.excitation_mass, true_mass, delta=0.10)
 
+    def test_exact_zero_excitation_boundary_is_available(self) -> None:
+        # Alternating events have no positive self-exciting pattern. The exact
+        # constant-Bernoulli boundary must be part of the fitted parameter space.
+        events = np.tile(np.array([0, 1], dtype=int), 500)
+        fit = fit_bernoulli_hawkes(events)
+        self.assertTrue(fit.zero_excitation_boundary)
+        self.assertEqual(fit.excitation_mass, 0.0)
+        self.assertEqual(fit.a, 0.0)
+        self.assertFalse(fit.rho_identified)
+
 
 if __name__ == "__main__":
     unittest.main()

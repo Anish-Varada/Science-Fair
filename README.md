@@ -37,6 +37,40 @@ python3 scripts/03_run_exploratory_hawkes_pilot.py
 ```
 
 This pilot fits the finite-memory Bernoulli Hawkes model by constrained maximum
-likelihood and writes raw results, a summary, and a plot. It is exploratory:
-the generator settings have not yet been matched for 20-day burstiness, and the
-independent-null cutoff has not yet been calibrated.
+likelihood and writes raw results, a summary, and a plot. It is exploratory and
+is not used for final inference.
+
+Validate the candidate matched parameters on separate calibration sequences:
+
+```bash
+python3 scripts/04_validate_matched_parameters.py
+```
+
+After a configuration passes and is frozen, rerun the exploratory Hawkes pilot
+with fresh seeds:
+
+```bash
+python3 scripts/03_run_exploratory_hawkes_pilot.py \
+  --parameter-set frozen
+```
+
+The default pilot, null-calibration, and evaluation seed namespaces are
+non-overlapping and are checked automatically.
+
+Build the frozen 999-sequence independent null reference:
+
+```bash
+python3 scripts/05_calibrate_independent_null.py
+```
+
+Run the final 100-sequence-per-generator evaluation and create the complete
+figure set:
+
+```bash
+python3 scripts/06_run_final_evaluation.py
+```
+
+The final script calculates exact-rank Monte Carlo p-values, detection rates,
+Wilson intervals, Fisher exact comparisons with Holm correction, multi-scale
+Fano curves, and out-of-sample Brier skill. Raw per-sequence results are saved
+before summaries and figures are produced.

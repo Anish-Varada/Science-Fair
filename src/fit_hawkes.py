@@ -29,6 +29,10 @@ class HawkesFit:
     attempted_starts: int
     memory: int
     training_event_rate: float
+    zero_excitation_boundary: bool
+    rho_identified: bool
+    rho_lower_bound: float
+    rho_upper_bound: float
 
 
 def finite_excitation_mass(a: float, rho: float, memory: int) -> float:
@@ -133,6 +137,8 @@ def _unpack_parameters(
     transformed: NDArray[np.float64],
     *,
     memory: int,
+    rho_lower_bound: float,
+    rho_upper_bound: float,
     epsilon: float = PROBABILITY_EPSILON,
 ) -> tuple[float, float, float, float]:
     """Map unconstrained optimizer values to valid Hawkes parameters.
@@ -145,12 +151,19 @@ def _unpack_parameters(
     mu = epsilon + (1.0 - 2.0 * epsilon) * float(expit(transformed[0]))
     available_mass = 1.0 - epsilon - mu
     mass = available_mass * float(expit(transformed[1]))
-    rho = 0.01 + 0.98 * float(expit(transformed[2]))
+    rho = rho_lower_bound + (rho_upper_bound - rho_lower_bound) * float(
+        expit(transformed[2])
+    )
     a = a_from_finite_mass(mass, rho, memory)
     return mu, a, rho, mass
 
 
-def _starting_points(event_rate: float) -> list[NDArray[np.float64]]:
+def _starting_points(
+    event_rate: float,
+    *,
+    rho_lower_bound: float,
+    rho_upper_bound: float,
+) -> list[NDArray[np.float64]]:
     guesses = (
         (0.0001, 0.20),
         (0.03, 0.50),
@@ -165,7 +178,10 @@ def _starting_points(event_rate: float) -> list[NDArray[np.float64]]:
         mu_fraction = mu / (1.0 - 2.0 * PROBABILITY_EPSILON)
         capacity = 1.0 - PROBABILITY_EPSILON - mu
         mass_fraction = mass / capacity
-        rho_fraction = (rho - 0.01) / 0.98
+        bounded_rho = float(np.clip(rho, rho_lower_bound, rho_upper_bound))
+        rho_fraction = (bounded_rho - rho_lower_bound) / (
+            rho_upper_bound - rho_lower_bound
+        )
         starts.append(
             np.array(
                 [
@@ -183,6 +199,8 @@ def fit_bernoulli_hawkes(
     *,
     memory: int = 60,
     max_iterations: int = 750,
+    rho_lower_bound: float = 0.001,
+    rho_upper_bound: float = 0.999,
 ) -> HawkesFit:
     """Fit the finite-memory Bernoulli Hawkes model by maximum likelihood.
 
@@ -197,12 +215,19 @@ def fit_bernoulli_hawkes(
         raise ValueError("memory must be a positive integer.")
     if not isinstance(max_iterations, int) or max_iterations <= 0:
         raise ValueError("max_iterations must be a positive integer.")
+    if not 0.0 < rho_lower_bound < rho_upper_bound < 1.0:
+        raise ValueError("rho bounds must satisfy 0 < lower < upper < 1.")
     event_rate = float(np.mean(values))
     if event_rate == 0.0 or event_rate == 1.0:
         raise ValueError("The training sequence must contain both events and non-events.")
 
     def objective(transformed: NDArray[np.float64]) -> float:
-        mu, a, rho, _ = _unpack_parameters(transformed, memory=memory)
+        mu, a, rho, _ = _unpack_parameters(
+            transformed,
+            memory=memory,
+            rho_lower_bound=rho_lower_bound,
+            rho_upper_bound=rho_upper_bound,
+        )
         history = excitation_history(values, rho=rho, memory=memory)
         probabilities = mu + a * history
         probabilities = np.clip(
@@ -211,7 +236,11 @@ def fit_bernoulli_hawkes(
         return -bernoulli_log_likelihood(values, probabilities)
 
     results: list[OptimizeResult] = []
-    for start in _starting_points(event_rate):
+    for start in _starting_points(
+        event_rate,
+        rho_lower_bound=rho_lower_bound,
+        rho_upper_bound=rho_upper_bound,
+    ):
         result = minimize(
             objective,
             start,
@@ -226,14 +255,38 @@ def fit_bernoulli_hawkes(
     successful = [result for result in results if result.success]
     candidates = successful if successful else results
     best = min(candidates, key=lambda result: float(result.fun))
-    mu, a, rho, mass = _unpack_parameters(best.x, memory=memory)
+    mu, a, rho, mass = _unpack_parameters(
+        best.x,
+        memory=memory,
+        rho_lower_bound=rho_lower_bound,
+        rho_upper_bound=rho_upper_bound,
+    )
+
+    # The transformed positive-mass parameterization cannot attain the exact
+    # boundary mass=0. Include the constant Bernoulli boundary explicitly so
+    # the returned fit is a genuine constrained maximum over that boundary too.
+    constant_mu = event_rate
+    constant_probabilities = np.full(len(values), constant_mu, dtype=float)
+    constant_log_likelihood = bernoulli_log_likelihood(values, constant_probabilities)
+    positive_log_likelihood = -float(best.fun)
+    zero_excitation_boundary = constant_log_likelihood >= positive_log_likelihood
+    if zero_excitation_boundary:
+        mu = constant_mu
+        mass = 0.0
+        a = 0.0
+        # rho is unidentified when mass=0. Store a harmless conventional value
+        # for prediction, and expose rho_identified=False to prevent interpretation.
+        rho = 0.5
+        selected_log_likelihood = constant_log_likelihood
+    else:
+        selected_log_likelihood = positive_log_likelihood
 
     return HawkesFit(
         mu=mu,
         a=a,
         rho=rho,
         excitation_mass=mass,
-        log_likelihood=-float(best.fun),
+        log_likelihood=selected_log_likelihood,
         converged=bool(best.success),
         message=str(best.message),
         iterations=int(best.nit),
@@ -241,6 +294,10 @@ def fit_bernoulli_hawkes(
         attempted_starts=len(results),
         memory=memory,
         training_event_rate=event_rate,
+        zero_excitation_boundary=zero_excitation_boundary,
+        rho_identified=not zero_excitation_boundary,
+        rho_lower_bound=rho_lower_bound,
+        rho_upper_bound=rho_upper_bound,
     )
 
 

@@ -23,8 +23,12 @@ def simulate_bernoulli_hawkes(
 
         p_t = mu + a * sum(rho**(k-1) * X_(t-k), k=1,...,memory),
 
-    with ``a = excitation_mass * (1-rho)``. The returned probability series is
-    the probability used *before* sampling each corresponding event.
+    The input ``excitation_mass`` is the infinite-geometric mass
+    ``E_infinity = a / (1-rho)``, so ``a = excitation_mass * (1-rho)``.
+    Because the implemented model retains only ``memory`` lags, its actual
+    finite mass is ``E_memory = excitation_mass * (1-rho**memory)``. The
+    returned probability series is the probability used before sampling each
+    corresponding event.
     """
 
     validate_lengths(n_days, burn_in)
@@ -40,9 +44,9 @@ def simulate_bernoulli_hawkes(
     a = excitation_mass * (1.0 - rho)
     finite_kernel_mass = excitation_mass * (1.0 - rho**memory)
     maximum_probability = mu + finite_kernel_mass
-    if maximum_probability > 1.0 + 1e-12:
+    if maximum_probability >= 1.0:
         raise ValueError(
-            "Invalid parameters: the Hawkes probability can exceed 1. "
+            "Invalid parameters: the maximum Hawkes probability must be below 1. "
             "Reduce mu or excitation_mass."
         )
 
@@ -60,9 +64,8 @@ def simulate_bernoulli_hawkes(
         else:
             excitation = 0.0
         probability = mu + excitation
-        # The tolerance above handles floating-point roundoff; clipping here is
-        # only a numerical safeguard and does not repair invalid parameters.
-        probability = float(np.clip(probability, 0.0, 1.0))
+        if not 0.0 < probability < 1.0:
+            raise RuntimeError("A valid Hawkes parameter set produced an invalid probability.")
         probabilities[t] = probability
         events[t] = int(rng.random() < probability)
 
@@ -75,6 +78,7 @@ def simulate_bernoulli_hawkes(
         parameters={
             "mu": mu,
             "excitation_mass": excitation_mass,
+            "infinite_kernel_mass": excitation_mass,
             "rho": rho,
             "a": a,
             "memory": memory,
