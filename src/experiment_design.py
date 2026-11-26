@@ -27,7 +27,7 @@ GENERATORS: tuple[tuple[str, Generator], ...] = (
 
 # Each phase occupies a visibly distinct integer namespace. A generator gets a
 # block of 100,000 seeds inside its phase. The helper validates every index,
-# preventing the accidental overlap that occurred in the first exploratory run.
+# preventing overlap between calibration and evaluation samples.
 PHASE_BASES = {
     "pilot": 510_000_000,
     "null": 610_000_000,

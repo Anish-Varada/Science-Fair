@@ -8,7 +8,6 @@ from typing import Any
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-CANDIDATE_CONFIG = PROJECT_ROOT / "config" / "candidate_matched_parameters.json"
 FROZEN_CONFIG = PROJECT_ROOT / "config" / "final_generator_parameters.json"
 
 

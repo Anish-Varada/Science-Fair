@@ -37,7 +37,7 @@ clustering but did not reliably identify its underlying mechanism.
 - `tests/`: automated tests
 - `config/`: frozen generator parameters
 - `results/`: numerical results and summary tables
-- `figures/`: final and exploratory figures
+- `figures/`: figures from the final analysis
 
 ## Reproducing the analysis
 
@@ -56,8 +56,8 @@ python3 -m unittest discover -s tests -v
 Run the experiment in order:
 
 ```bash
-python3 scripts/02_validate_generators.py
-python3 scripts/04_validate_matched_parameters.py
-python3 scripts/05_calibrate_independent_null.py
-python3 scripts/06_run_final_evaluation.py
+python3 scripts/01_validate_generators.py
+python3 scripts/02_validate_parameters.py
+python3 scripts/03_calibrate_null.py
+python3 scripts/04_run_evaluation.py
 ```

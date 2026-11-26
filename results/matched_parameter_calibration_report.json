@@ -1,5 +1,5 @@
 {
-  "candidate_config": "config/candidate_matched_parameters.json",
+  "parameter_config": "config/final_generator_parameters.json",
   "replicates_per_generator": 100,
   "calibration_seed_base": 202611250,
   "all_matching_rules_passed": true,

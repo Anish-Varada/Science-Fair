@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate candidate generator matching without fitting Hawkes.
+"""Validate the frozen generator parameters without fitting Hawkes.
 
 Selection uses only the prespecified event-rate and F(20) criteria. The script
 does not inspect fitted excitation, which prevents choosing settings based on
@@ -39,7 +39,7 @@ from src import (  # noqa: E402
     simulate_two_state_hmm,
     threshold_absolute_returns,
 )
-from src.experiment_config import CANDIDATE_CONFIG, load_parameter_config  # noqa: E402
+from src.experiment_config import FROZEN_CONFIG, load_parameter_config  # noqa: E402
 from src.fano import fano_curve  # noqa: E402
 
 
@@ -56,7 +56,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
     parser.add_argument("--replicates", type=int, default=100)
     parser.add_argument("--seed", type=int, default=202_611_250)
-    parser.add_argument("--config", type=Path, default=CANDIDATE_CONFIG)
+    parser.add_argument("--config", type=Path, default=FROZEN_CONFIG)
     return parser.parse_args()
 
 
@@ -150,7 +150,7 @@ def create_plot(path: Path, summary: list[dict[str, object]]) -> None:
     ax_rate.set_title("Event-rate matching")
     ax_rate.grid(axis="y", alpha=0.25)
 
-    fig.suptitle("Candidate Generator Matching Validation", fontsize=16)
+    fig.suptitle("Generator Matching Validation", fontsize=16)
     fig.text(
         0.5,
         0.91,
@@ -207,7 +207,7 @@ def main() -> None:
 
     passed = all(bool(row["overall_pass"]) for row in summary)
     report = {
-        "candidate_config": str(args.config.relative_to(PROJECT_ROOT)),
+        "parameter_config": str(args.config.relative_to(PROJECT_ROOT)),
         "replicates_per_generator": args.replicates,
         "calibration_seed_base": args.seed,
         "all_matching_rules_passed": passed,
