@@ -12,7 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 STAGES = ("phase1.py", "main.py", "phase2.py", "phase3.py", "phase4.py",
-          "validation.py", "verification.py")
+          "validation.py", "verification.py", "advantage.py")
 DAILY = Path("results/phase4_daily.csv")
 
 

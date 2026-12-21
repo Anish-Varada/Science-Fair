@@ -1,27 +1,38 @@
 # Brownian Jump-Diffusion Models for Extreme Financial Fluctuations
 
-Does adding random jumps to geometric Brownian motion (GBM) improve estimates of daily stock returns and the probability of extreme moves?
+**Why does introducing jumps into geometric Brownian motion improve overall predictive likelihood without consistently improving extreme-return frequency estimates?**
 
-**Merton’s model assigned higher average log density to held-out returns for all four stocks. Its advantage did not extend consistently to rare events.** At the 90th-percentile cutoff Merton had the lower Brier score for every stock. At the 99th, GBM did. Only 1, 3, 0 and 0 days respectively crossed those highest cutoffs for TSLA, NVDA, GME and ED.
+[Research narrative](docs/research_narrative.md) · [Statistical validation](results/validation_report.md) · [Data audit](docs/data_audit.md) · [Mathematics audit](docs/math_audit.md) · [Reproduce](#reproduce)
 
-[Final verification](results/verification_report.md) · [Statistical validation](results/validation_report.md) · [Data audit](docs/data_audit.md) · [Mathematics audit](docs/math_audit.md)
+The fitted Merton model assigned more density to small moves and to very large moves, while GBM assigned more to intermediate moves. **Ordinary returns contributed a positive gain for every stock.** On Tesla, GameStop and ED, that gain outweighed losses on extreme days. Nvidia gained in both groups, with one day contributing 20.14 of its 21.20 extreme log units.
 
-![Four-stock comparison of training returns and fitted GBM and Merton densities](figures/01_distributions.png)
+![Figure 16. Log-density advantage with test observations and absolute-return cutoffs for all four stocks](figures/16_log_density_advantage.png)
 
-## Experiments
+The colored curves compare density at a particular return. The probability of crossing a cutoff depends on all the area beyond it. Merton came closer to the observed frequency for all four stocks at the 90th percentile, two at the 95th and none at the 99th. Only 1, 3, 0 and 0 days crossed those highest thresholds for TSLA, NVDA, GME and ED.
 
-| Stage | Question and evidence | Entry point |
+## Four phases for the paper
+
+| Phase | Question and evidence | Code |
 |:--|:--|:--|
-| 1 · Development | [Tesla pilot](results/tsla_2025/initial_findings.md) and [four-stock fits](results/initial_findings.md). How well do the models describe the distribution? | `phase1.py`, `main.py` |
-| 2 · Cross-stock test | [Tables 1–2](results/phase2_findings.md). How well do the fitted distributions score on later dates? | `phase2.py` |
-| 3 · Parameter stability | [Tables 3–4](results/phase3_findings.md). How do the estimates change across windows, and does updating help? | `phase3.py` |
-| 4 · Sensitivity | [Tables 5–7](results/phase4_findings.md) and [derivations](results/phase4_derivations.md). Which fitted changes account for gains and losses? | `phase4.py` |
-| Validation | [Tables 8–10](results/validation_report.md). How uncertain are the scores and jump rates? | `validation.py` |
-| Verification | [Tables 11–12](results/verification_report.md). Do similar fits predict similar tails, and how reliable are the ordinary and extreme contributions? | `verification.py` |
+| 1 · Model development | Can jumps improve GBM? [Tesla pilot](results/tsla_2025/initial_findings.md) and [training fits](figures/01_distributions.png) | `phase1.py`, `main.py` |
+| 2 · Cross-stock comparison | Does the result hold for four stocks? [Tables 1–2](results/phase2_findings.md) and [Figure 5](figures/05_extreme_predictions.png) | `phase2.py` |
+| 3 · Likelihood decomposition | Which observations explain the gain? [Table 13](results/advantage_decomposition.csv) and [Figure 15](figures/15_likelihood_contributions.png) | `advantage.py` |
+| 4 · Mathematical explanation | How does the mixture change the center and tails? [Table 14](results/advantage_tails.csv), [density diagnostics](results/advantage_shape.csv) and [Figure 16](figures/16_log_density_advantage.png) | `advantage.py` |
 
-Updating Merton increased average log scores on the 2026 sample for all four stocks. Nvidia’s overall interval included zero at two of three block lengths. **Ordinary-day gains** remained above zero across all stocks and block lengths. Only ED’s **extreme-day loss** stayed below zero throughout. See [Figure 14](figures/14_contribution_intervals.png).
+[Table 15](results/advantage_intervals.csv) and [Figure 17](figures/17_advantage_intervals.png) show paired moving-block bootstrap intervals. The ordinary and overall contributions were positive across all three block lengths for each stock. Only ED’s extreme contribution consistently excluded zero, on the negative side.
 
-Near-equivalent fits often agreed more closely on moderately large moves than on jump intensity. For GameStop in 2022–23, a 17.8-fold range of rates corresponded to a 106-fold range of probabilities at the highest cutoff, a spread of only 0.0175 percentage points. [Figure 13](figures/13_prediction_stability.png) shows why both relative and absolute variation matter.
+## Supporting evidence and original experiments
+
+[Jump-rate profiles](results/validation_report.md) and [prediction stability](results/verification_report.md) show how poorly identified parameters can affect far-tail estimates. In GameStop’s 2022–23 profile, nearly equivalent fits gave a 106-fold range of probabilities at the highest cutoff, a difference of only 0.0175 percentage points.
+
+All original scripts, tables, figures and reports keep their historical names and numbering. The paper reorganizes their roles. These two comparisons use different samples, thresholds and baselines.
+
+| Comparison | Test period | Threshold source | Files |
+|:--|:--|:--|:--|
+| Main analysis · Merton minus GBM | 350 days from July 31, 2025 | First 1,400 returns | `advantage.py`, Tables 13–15, Figures 15–17 |
+| Appendix · Updated minus older Merton | 243 days from January 2, 2026 | 2020–23 returns | `phase3.py`, `phase4.py`, Tables 3–7 and 12, Figures 6–9 and 14 |
+
+The appendix retains [historical stability and updating](results/phase3_findings.md), [derivatives, Taylor approximations and path attribution](results/phase4_findings.md) and [derivations](results/phase4_derivations.md). `validation.py` and `verification.py` reproduce the earlier uncertainty and identifiability analyses.
 
 ## Reproduce
 
@@ -41,9 +52,11 @@ Run the full analysis with the environment active
 python reproduce.py
 ```
 
-Allow several minutes for the 3,840 profile starts and figure rendering. The command runs the pilot, four-stock phases, [GameStop supplement](figures/S3_gme_january_2021.png), validation, verification and tests in a fresh `.reproduction/run-*` directory. Each run retains local input copies and all regenerated outputs. Running individual stage scripts directly can overwrite their outputs.
+Allow several minutes for the 3,840 profile starts and figure rendering. The command runs the pilot, four-stock phases, [GameStop supplement](figures/S3_gme_january_2021.png), validation, verification, the paper analysis and tests in a fresh `.reproduction/run-*` directory. Each run retains local input copies and all regenerated outputs. Running individual stage scripts directly can overwrite their outputs.
 
-The [manifest](docs/reference.sha256) covers 24 CSVs and 21 PNGs. The runner checks reference hashes, output names and figure rendering. If regenerated bytes differ, it requires matching labels and numeric CSV values within relative tolerance `1e-7` or absolute tolerance `1e-9`, or identical RGB pixels for plots. The unshared daily export must match its hash when no local reference exists. Optimizer and font differences across systems may trigger a mismatch. Inspect the retained run before drawing conclusions.
+The [manifest](docs/reference.sha256) covers 28 CSVs and 24 PNGs. The runner checks reference hashes, output names and figure rendering. If regenerated bytes differ, it requires matching labels and numeric CSV values within relative tolerance `1e-7` or absolute tolerance `1e-9`, or identical RGB pixels for plots. The unshared daily export must match its hash when no local reference exists. Optimizer and font differences across systems may trigger a mismatch. Inspect the retained run before drawing conclusions.
+
+To regenerate only the new analysis with the original local inputs and saved results, run `python advantage.py`. It reads the frozen Phase 2 estimates without refitting and writes only `results/advantage_*.csv` and Figures 15–17. The historical stages of the full reproduction still fit their models inside the isolated directory.
 
 To rerun tests independently in a completed run directory, use `python -m unittest discover -s tests -v`. The same command works in the project root when all local inputs and the daily export are present.
 
@@ -60,7 +73,7 @@ Maximum likelihood selects parameters that maximize the sum of training log dens
 ## Repository guide
 
 - [src](src/) contains data checks, model functions and plotting code. [tests](tests/) covers numerical identities, estimation windows, resampling and reproduction.
-- [results](results/) contains tables, reports and mathematical derivations. [figures](figures/) contains Figures 1–14 and S1–S3. Both retain the original pilot under `tsla_2025/`.
+- [results](results/) contains tables, reports and mathematical derivations. [figures](figures/) contains Figures 1–17 and S1–S3. Both retain the original pilot under `tsla_2025/`.
 - [docs](docs/) contains audits and reference hashes. [data](data/) describes the frozen snapshots. Earlier reports retain local links to quotes and the per-day return export.
 
 ## Limitations
