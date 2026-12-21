@@ -8,7 +8,7 @@ from scipy.integrate import quad
 from scipy.stats import norm, poisson
 
 from src import gbm, merton
-from src.data import load_returns, split_returns
+from src.data import load_panel, load_returns, split_returns
 
 
 class ModelChecks(unittest.TestCase):
@@ -39,19 +39,49 @@ class ModelChecks(unittest.TestCase):
         k_max = len(merton.components(*self.theta)[0]) - 1
         self.assertLessEqual(poisson.sf(k_max, rate), merton.TOL)
 
+    def check_moments(self, theta):
+        m, sd, rate, jump, jsd = theta
+        mean = m + rate * jump
+        variance = sd**2 + rate * (jsd**2 + jump**2)
+        def pdf(x):
+            return np.exp(merton.logpdf(x, theta))
+        for f, target in [(pdf, 1), (lambda x: x * pdf(x), mean),
+                          (lambda x: (x - mean)**2 * pdf(x), variance)]:
+            value, error = quad(f, -np.inf, np.inf, epsabs=1e-11, epsrel=1e-11)
+            self.assertLess(error, 1e-9)
+            self.assertAlmostEqual(value, target, places=9)
+
     def test_density_and_moments(self):
-        # A nonzero jump mean also checks the Poisson count contribution to variance.
-        for theta in (self.theta, (.001, .03, .4, -.04, .07)):
-            m, sd, rate, jump, jsd = theta
-            mean = m + rate * jump
-            variance = sd**2 + rate * (jsd**2 + jump**2)
-            def pdf(x):
-                return np.exp(merton.logpdf(x, theta))
-            for f, target in [(pdf, 1), (lambda x: x * pdf(x), mean),
-                              (lambda x: (x - mean)**2 * pdf(x), variance)]:
-                value, error = quad(f, -np.inf, np.inf, epsabs=1e-11, epsrel=1e-11)
-                self.assertLess(error, 1e-9)
-                self.assertAlmostEqual(value, target, places=9)
+        self.check_moments(self.theta)
+        self.check_moments((.001, .03, .4, -.04, .07))
+
+    def test_four_stock_fits(self):
+        dates, panel = load_panel()
+        self.assertEqual(list(map(str, dates[[0, 1399, 1400, -1]])),
+                         ["2020-01-03", "2025-07-30", "2025-07-31", "2026-12-18"])
+        for ticker, r in panel.items():
+            with self.subTest(ticker=ticker):
+                train, test, u = split_returns(r)
+                self.assertEqual((len(train), len(test)), (1400, 350))
+                g = gbm.fit(train)
+                theta, fits, profile = merton.fit(train)
+                self.assertTrue(all(ok and np.isfinite(ll) for ok, ll, _ in fits + profile))
+                self.assertTrue(theta[1] > 0 and theta[2] >= 0 and theta[4] > 0)
+                self.check_moments(theta)
+                assert_allclose(merton.logpdf(r, (*g, 0, 0, .02)), norm.logpdf(r, *g), atol=1e-12)
+                for p in (gbm.tail(u, *g), merton.tail(u, theta)):
+                    self.assertTrue(np.all((0 <= p) & (p <= 1)) and np.all(np.diff(p) < 0))
+                # Independent, longer mixture checks truncation even on the largest observations.
+                m, sd, rate, jump, jsd = theta
+                k = np.arange(101)
+                dist = norm(m + k * jump, np.sqrt(sd**2 + k * jsd**2))
+                weights = poisson.pmf(k, rate)
+                lp = merton.logpdf(r, theta)
+                self.assertTrue(np.all(np.isfinite(lp)))
+                assert_allclose(lp, np.log(dist.pdf(r[:, None]) @ weights), atol=1e-8, rtol=0)
+                levels = [.01, .05, .95, .99]
+                q = merton.quantiles(levels, theta)
+                assert_allclose(dist.cdf(q[:, None]) @ weights, levels, atol=1e-9, rtol=0)
 
     def test_tail_probabilities_and_gbm_limit(self):
         zero = (*self.g, 0, -.1, .2)

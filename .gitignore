@@ -3,4 +3,33 @@ archive/
 .mplconfig/
 __pycache__/
 .venv/
+venv/
+.reproduction/
+output/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.idea/
+.vscode/
+*.py[cod]
+*.log
+*.tmp
+*.swp
+*.local
+*.bak
+Thumbs.db
+.env
+.env.*
+*.pem
+*.key
+*.p12
+.netrc
+.aws/
+.ssh/
+credentials*.json
+secrets.*
+
+# Licensed snapshots and the per-date return export stay on the local machine.
+data/*.csv
+results/phase4_daily.csv
 

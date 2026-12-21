@@ -1,14 +1,15 @@
-"""Journal figures for daily TSLA log returns. All plotted returns use percent units."""
+"""Journal figures for multi-stock log returns. All plotted returns use percent units."""
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
-from matplotlib.ticker import MultipleLocator, NullLocator
+from matplotlib.ticker import MultipleLocator, MaxNLocator, NullLocator
 import numpy as np
 from scipy.stats import norm
 
 from . import gbm, merton
+from .data import STOCKS
 
 INK, BLUE, RUST = "#202529", "#244f72", "#983e25"
 GRAY, GRID = "#626a70", "#dce0e2"
@@ -30,110 +31,180 @@ def page(title, height=4.5):
 
 def save(fig, path, number, caption):
     fig.text(.055, .048, f"Figure {number}.", fontsize=10, weight="bold")
-    fig.text(.131, .048, caption, fontsize=10)
+    fig.text(.139, .048, caption, fontsize=10)
     fig.savefig(path, dpi=360, metadata={"Description": caption})
     plt.close(fig)
 
 
-def density(ax, train, g, theta=None):
-    grid = np.linspace(-25.5, 25.5, 1601)
+def density(ax, train, g, theta, limit, width):
+    # Normalize over the full sample before zooming in on the center.
+    extent = np.ceil(max(abs(train)) * 100 / width) + 1
+    bins = (np.arange(-extent, extent + 1) - .5) * width
+    grid = np.linspace(-limit, limit, 1201)
     ax.grid(axis="y", color=GRID, lw=.45)
-    ax.hist(100 * train, bins=np.arange(-25.5, 26, 1), density=True,
-            color="#d8dde0", edgecolor="#858e94", linewidth=.4, label="Training data")
-    ax.plot(grid, norm.pdf(grid / 100, *g) / 100, color=BLUE, lw=1.65,
-            ls="--" if theta is not None else "-", label="GBM")
-    if theta is not None:
-        ax.plot(grid, np.exp(merton.logpdf(grid / 100, theta)) / 100,
-                color=RUST, lw=1.65, label="Merton")
-    ax.set(xlim=(-25.5, 25.5), ylim=(0, .155), xlabel="Daily log return (%)",
-           ylabel="Density per percentage point")
-    ax.yaxis.set_major_locator(MultipleLocator(.03))
-    ax.xaxis.set_major_locator(MultipleLocator(5 if theta is None else 10))
+    ax.hist(100 * train, bins=bins, density=True, color="#d8dde0", edgecolor="#858e94",
+            linewidth=.4, label="Training returns")
+    ax.plot(grid, norm.pdf(grid / 100, *g) / 100, color=BLUE, lw=1.55, ls="--", label="GBM")
+    ax.plot(grid, np.exp(merton.logpdf(grid / 100, theta)) / 100,
+            color=RUST, lw=1.55, label="Merton")
+    ax.set_xlim(-limit, limit)
+    ax.set_xticks(np.linspace(-limit, limit, 5))
+    ax.yaxis.set_major_locator(MaxNLocator(5))
+    outside = np.sum(abs(train) * 100 > limit)
+    ax.text(.98, .94, f"{outside} outside view", ha="right", va="top", fontsize=9,
+            transform=ax.transAxes, color=GRAY)
+
+
+def distributions(folder, plots):
+    fig = page("Daily log-return distributions in the training sample", 6.5)
+    axes = fig.subplots(2, 2)
+    fig.subplots_adjust(left=.12, right=.965, bottom=.17, top=.79, hspace=.44, wspace=.26)
+    for ax, (ticker, p), (limit, width) in zip(axes.flat, plots.items(),
+                                                [(16, 1), (12, .75), (24, 1.5), (6, .25)]):
+        ax.set_title(f"{STOCKS[ticker]}  ({ticker})", loc="left", fontsize=11, pad=7)
+        density(ax, p["train"], p["g"], p["theta"], limit, width)
+    fig.legend(*axes[0, 0].get_legend_handles_labels(), loc="center", bbox_to_anchor=(.5, .86), ncol=3)
+    fig.text(.028, .48, "Density per percentage point", rotation=90, va="center")
+    fig.text(.54, .098, "Daily log return (%)", ha="center")
+    save(fig, folder / "01_distributions.png", 1,
+         "Axes vary by stock. Histograms use all 1,400 training days, including observations outside the view.")
+
+
+def absolute_tails(folder, plots):
+    fig = page("Absolute-return tails in the training sample", 7.1)
+    axes = fig.subplots(2, 2)
+    fig.subplots_adjust(left=.12, right=.96, bottom=.165, top=.835, hspace=.38, wspace=.28)
+    # Different horizontal ranges keep the tail visible at each stock's return scale.
+    limits = {"TSLA": 18, "NVDA": 15, "GME": 60, "ED": 10}
+    for letter, ax, (ticker, p) in zip("abcd", axes.flat, plots.items()):
+        limit = limits[ticker]
+        values = np.sort(abs(p["train"]))
+        # Evaluate P(|r| > u) exactly at each distinct observed magnitude.
+        knots = np.unique(np.r_[0, values[values < limit / 100], limit / 100])
+        counts = len(values) - np.searchsorted(values, knots, side="right")
+        ax.step(100 * knots, 100 * counts / len(values), where="post", color=INK,
+                lw=1, label="Training data")
+        u = np.linspace(0, limit / 100, 801)
+        ax.plot(100 * u, 100 * gbm.tail(u, *p["g"]), "--", color=BLUE, lw=1.55, label="GBM")
+        ax.plot(100 * u, 100 * merton.tail(u, p["theta"]), color=RUST, lw=1.55, label="Merton")
+        ax.set_title(f"({letter})  {STOCKS[ticker]}  ({ticker})", loc="left", fontsize=11.5, pad=8)
+        ax.set(yscale="log", xlim=(0, limit), ylim=(.001, 115))
+        ax.set_xticks(np.linspace(0, limit, 7 if limit in (18, 60) else 6))
+        ax.set_yticks([.001, .01, .1, 1, 10, 100], ["0.001", "0.01", "0.1", "1", "10", "100"])
+        ax.yaxis.set_minor_locator(NullLocator())
+        ax.grid(axis="y", color=GRID, lw=.5)
+        ax.legend(loc="lower left", fontsize=9, borderaxespad=.35, handlelength=2.2)
+    fig.text(.028, .5, "Exceedance probability (%)", rotation=90, va="center", fontsize=11.5)
+    fig.text(.54, .097, "Absolute log-return cutoff (%)", ha="center", fontsize=11.5)
+    save(fig, folder / "S2_absolute_tails.png", "S2",
+         "Each tick down divides the probability by ten. Horizontal scales vary by stock.")
+
+
+def exceedances(folder, plots):
+    fig = page("Test frequencies and model probabilities by cutoff", 7.6)
+    styles = [("Observed", "o", INK), ("GBM", "s", BLUE), ("Merton", "D", RUST)]
+    for i, (q, xmax) in enumerate(zip([90, 95, 99], [28, 11, 1.8])):
+        ax = fig.add_axes([.245, .65 - .247 * i, .405, .15])
+        y = np.arange(3, -1, -1)
+        ax.set(xlim=(-xmax * .025, xmax), ylim=(-.53, 3.53))
+        ax.set_yticks([])
+        ax.spines["left"].set_visible(False)
+        ax.xaxis.set_major_locator(MaxNLocator(5))
+        ax.grid(axis="x", lw=.5, color=GRID)
+        ax.text(-.46, 1.13, f"{q}th percentile", fontsize=11, transform=ax.transAxes)
+        for j, (label, marker, color) in enumerate(styles):
+            x = 1.21 + j * .225
+            ax.text(x, 1.13, label, color=color, ha="right", transform=ax.transAxes, fontsize=10)
+            values = np.array([100 * p["rates"][j, i] for p in plots.values()])
+            ax.plot(values, y + (.27 - j * .27), ls="none", marker=marker, ms=4.1,
+                    color=color, label=label)
+            for v, pos in zip(values, y):
+                value = "<0.01%" if 0 < v < .01 else f"{v:.2f}%"
+                ax.text(x, pos, value, va="center", ha="right", color=color,
+                        transform=ax.get_yaxis_transform(), fontsize=10)
+        for pos, (ticker, p) in zip(y, plots.items()):
+            ax.text(-.46, pos, ticker, transform=ax.get_yaxis_transform(), va="center", fontsize=10)
+            ax.text(-.06, pos, f'{p["cutoffs"][i]:.2%}', transform=ax.get_yaxis_transform(),
+                    ha="right", va="center", fontsize=10)
+        if i == 0:
+            fig.legend(*ax.get_legend_handles_labels(), loc="center", bbox_to_anchor=(.5, .871),
+                       ncol=3, handlelength=1)
+    fig.text(.447, .093, "Exceedance probability (%)", ha="center")
+    save(fig, folder / "02_exceedances.png", 2,
+         "Left values are absolute return cutoffs. Black dots show test frequencies. Scales differ by percentile.")
+
+
+def scores(folder, plots):
+    fig = page("Held-out negative log-likelihood by stock")
+    ax = fig.add_axes([.14, .225, .53, .53])
+    ax.set(xlim=(-3.2, -1.38), ylim=(-.5, 3.5), xlabel="Mean negative log-likelihood (lower is better)")
+    ax.grid(axis="x", color=GRID, lw=.5)
+    ax.spines["left"].set_visible(False)
+    ax.tick_params(axis="y", length=0, pad=10)
+    ax.set_yticks(range(3, -1, -1), list(plots))
+    ax.xaxis.set_major_locator(MultipleLocator(.4))
+    for x, name, color in zip([1.16, 1.34, 1.52], ["GBM", "Merton", "ΔNLL"], [BLUE, RUST, INK]):
+        ax.text(x, 1.02, name, transform=ax.transAxes, ha="right", color=color, fontsize=10)
+    for i, p in enumerate(plots.values()):
+        a, b = p["scores"]
+        ax.plot([a, b], [3-i, 3-i], lw=1, color=GRAY)
+        for x, marker, color, name in [(a, "s", BLUE, "GBM"), (b, "D", RUST, "Merton")]:
+            ax.plot(x, 3-i, marker=marker, ms=5, color=color, label=name if i == 0 else None)
+        for x, v, color in zip([1.16, 1.34, 1.52], [a, b, a-b], [BLUE, RUST, INK]):
+            ax.text(x, 3-i, f"{v:+.4f}".replace("-", "−"), transform=ax.get_yaxis_transform(),
+                    va="center", ha="right", fontsize=10, color=color)
+    ax.legend(loc="lower left", ncol=2, bbox_to_anchor=(0, 1.04), handlelength=1)
+    save(fig, folder / "03_scores.png", 3,
+         "Positive ΔNLL favors Merton. Each pair compares the two densities on the same 350 test days.")
+
+
+def heaviness(folder, plots):
+    fig = page("Training tail heaviness and held-out model improvement")
+    ax = fig.add_axes([.12, .23, .83, .60])
+    ax.set(xlim=(0, 33), ylim=(-.025, .60), xlabel="Training excess kurtosis",
+           ylabel="Test ΔNLL  (GBM − Merton)")
+    ax.axhline(0, lw=.65, color=GRAY)
+    ax.grid(axis="y", lw=.5, color=GRID)
+    for ticker, p in plots.items():
+        x, y = p["kurtosis"], p["gain"]
+        ax.plot(x, y, "o", color=BLUE, ms=6)
+        ax.annotate(ticker, (x, y), xytext=(8, 3 if ticker == "NVDA" else -3),
+                    textcoords="offset points", fontsize=10)
+    save(fig, folder / "04_kurtosis.png", 4,
+         "GameStop shows the largest gain. Four selected stocks cannot establish a general relationship.")
+
+
+def history(folder, dates, plots):
+    fig = page("Nvidia and GameStop daily log returns", 5.6)
+    axes = fig.subplots(2, 1, sharex=True)
+    fig.subplots_adjust(left=.105, right=.965, top=.80, bottom=.155, hspace=.42)
+    for ax, (ticker, start, end, label) in zip(axes, [
+            ("NVDA", "2023-01-01", "2025-01-01", "2023–2024"),
+            ("GME", "2021-01-01", "2021-02-01", "January 2021")]):
+        p = plots[ticker]
+        r = p["returns"]
+        extreme = abs(r) > p["cutoffs"][2]
+        ax.axvspan(np.datetime64(start), np.datetime64(end), color="#e6ebef")
+        ax.axvline(dates[len(p["train"])], color=INK, lw=.8, ls=":")
+        ax.axhline(0, lw=.5, color=GRAY)
+        ax.vlines(dates, 0, 100 * r, color="#5d7182", lw=.5)
+        ax.scatter(dates[extreme], 100 * r[extreme], s=10, color=RUST, zorder=4)
+        ax.set_title(f"{STOCKS[ticker]}  ({ticker})", loc="left", fontsize=11, pad=6)
+        ax.set_title(f"{label} shaded", loc="right", fontsize=10, color=GRAY, pad=6)
+        ax.set(xlim=(np.datetime64("2020-01-01"), dates[-1] + np.timedelta64(10, "D")),
+               ylabel="Log return (%)")
+        ax.yaxis.set_major_locator(MaxNLocator(5, symmetric=True))
+        ax.xaxis.set_major_locator(mdates.YearLocator())
+        ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
+    save(fig, folder / "S1_history.png", "S1",
+         "Dots mark moves beyond the training 99th percentile of |r|. Dotted lines mark the test boundary.")
 
 
 @plt.rc_context(STYLE)
-def make_figures(folder, dates, returns, n, u, g, theta, rates):
-    train = returns[:n]
-    fig = page("Distribution of daily TSLA log returns")
-    ax = fig.add_axes([.115, .225, .84, .62])
-    density(ax, train, g)
-    ax.legend(loc="upper right", handlelength=2.8)
-    ax.text(.025, .94, f"Training sample,  $n$ = {n:,}",
-            transform=ax.transAxes, va="top", fontsize=10)
-    observed = np.mean((train >= -.005) & (train < .005))
-    fitted = 1 - gbm.tail(.005, *g)
-    save(fig, folder / "01_gbm.png", 1,
-         f"Within ±0.5% of zero, the observed share is {observed:.1%} and the Gaussian estimate is {fitted:.1%}.")
-
-    fig = page("Daily TSLA log returns and extreme observations")
-    ax = fig.add_axes([.105, .22, .77, .565])
-    extreme = np.abs(returns) > u[1]
-    ax.grid(axis="y", color=GRID, lw=.45)
-    ax.axhline(0, color=GRAY, lw=.55)
-    ax.axvline(dates[n], color=INK, lw=.7, ls=":")
-    for label, x, sample in [("Training", .0, extreme[:n]), ("Test", n / len(returns), extreme[n:])]:
-        ax.text(x, 1.06, f"{label}  ({sample.sum()} of {len(sample):,})",
-                transform=ax.transAxes, fontsize=10)
-    ax.vlines(dates, 0, 100 * returns, color="#687782", lw=.45)
-    for sign in (-1, 1):
-        y = sign * 100 * u[1]
-        ax.axhline(y, color=RUST, ls=(0, (4, 3)), lw=.85)
-        ax.text(1.012, y, f"{y:+.2f}%".replace("-", "−"), color=RUST, fontsize=10,
-                transform=ax.get_yaxis_transform(), va="center")
-    ax.scatter(dates[extreme], 100 * returns[extreme], s=12, color=RUST,
-               edgecolor="white", lw=.35, zorder=4)
-    ax.xaxis.set_major_locator(mdates.YearLocator())
-    ax.xaxis.set_major_formatter(mdates.DateFormatter("%Y"))
-    ax.set(xlim=(np.datetime64("2020-01-01"), dates[-1]), ylim=(-26, 26),
-           ylabel="Daily log return (%)", xlabel="Trading date")
-    save(fig, folder / "02_extremes.png", 2,
-         "Dots mark returns beyond the training cutoff. The vertical line marks the start of testing.")
-
-    fig = page("GBM and Merton fits to TSLA training returns")
-    left = fig.add_axes([.105, .23, .36, .535])
-    right = fig.add_axes([.60, .23, .36, .535])
-    density(left, train, g, theta)
-    left.set_title("(a)  Return density", loc="left", fontsize=11, pad=9)
-    right.set_title("(b)  Absolute-return tails", loc="left", fontsize=11, pad=9)
-    # The empirical survival function is a step at every observed magnitude.
-    magnitudes = np.sort(np.abs(train))
-    right.step(100 * np.r_[0, magnitudes], 100 * (1 - np.arange(n + 1) / n),
-               where="post", color=INK, lw=.95, label="Training data")
-    cutoffs = np.linspace(0, .18, 501)
-    right.plot(100 * cutoffs, 100 * gbm.tail(cutoffs, *g), "--", color=BLUE, lw=1.5, label="GBM")
-    right.plot(100 * cutoffs, 100 * merton.tail(cutoffs, theta), color=RUST, lw=1.5, label="Merton")
-    right.set(yscale="log", xlim=(0, 18), ylim=(.001, 110), xlabel="Absolute log-return cutoff (%)",
-              ylabel="Exceedance probability (%)")
-    right.set_yticks([.001, .01, .1, 1, 10, 100], ["0.001", "0.01", "0.1", "1", "10", "100"])
-    right.yaxis.set_minor_locator(NullLocator())
-    right.xaxis.set_major_locator(MultipleLocator(3))
-    right.grid(axis="y", color=GRID, lw=.45)
-    left.legend(loc="upper left", fontsize=9, handlelength=1.9, borderaxespad=.3)
-    right.legend(loc="lower left", fontsize=9, handlelength=1.9, borderaxespad=.3)
-    save(fig, folder / "03_models.png", 3,
-         "The right panel shows the share beyond each cutoff. Each step down the axis is a tenfold decrease.")
-
-    fig = page("Observed and fitted TSLA exceedance probabilities", height=5)
-    ax = fig.add_axes([.165, .2, .765, .575])
-    positions = np.array([2, 1, 0])
-    series = [("Training data", INK, "o", "white"), ("Test data", INK, "o", INK),
-              ("GBM", BLUE, "s", BLUE), ("Merton", RUST, "D", RUST)]
-    for i, (row, (label, color, marker, fill)) in enumerate(zip(rates, series)):
-        y = positions + (.3 - .2 * i)
-        ax.plot(100 * row, y, marker=marker, ms=5, mec=color, mfc=fill, mew=.95,
-                ls="none", label=label)
-        for x, point in zip(100 * row, y):
-            ax.annotate(f"{x:.2f}%", (x, point), xytext=(7, 0), textcoords="offset points",
-                        va="center", color=color, fontsize=9)
-    ax.set_yticks(positions, [f"{v:.2%}\n({q}th)" for q, v in zip([90, 95, 99], u)])
-    ax.tick_params(axis="y", length=0, pad=11)
-    ax.set(xlim=(0, 12.3), ylim=(-.5, 2.5), xlabel="Probability of exceeding the cutoff (%)")
-    ax.xaxis.set_major_locator(MultipleLocator(2))
-    ax.grid(axis="x", color=GRID, lw=.5)
-    for y in (.5, 1.5):
-        ax.axhline(y, color=GRID, lw=.65)
-    ax.spines["left"].set_visible(False)
-    ax.legend(loc="lower left", bbox_to_anchor=(0, 1.045), ncol=4, borderaxespad=0,
-              handlelength=1, columnspacing=2.1, handletextpad=.55)
-    save(fig, folder / "04_exceedances.png", 4,
-         "Cutoffs are percentiles of absolute training returns. The same cutoffs apply to the test sample.")
+def make_figures(folder, dates, plots):
+    distributions(folder, plots)
+    exceedances(folder, plots)
+    scores(folder, plots)
+    heaviness(folder, plots)
+    history(folder, dates, plots)
+    absolute_tails(folder, plots)
