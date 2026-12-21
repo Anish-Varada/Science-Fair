@@ -78,23 +78,28 @@ Even after weighting by $p_0$, the narrower no-jump term alone exceeds GBM at ze
 
 ### Density and event probability answer different questions
 
-For the region $E=\{r:|r|>u\}$, each model assigns probability $p_j=\int_E f_j(r)\,dr$. Inside it $f_j(r)=p_j f_j(r\mid E)$, so for $n_E$ observed exceedances,
+Let $E=\{r:|r|>u\}$ and $p_j=P_j(E)$. Of the $n=350$ returns, $n_E$ exceeded the cutoff in magnitude. For each return let $A_t$ be the region containing it, either $E$ or $E^c$. Since $f_j(r_t)=P_j(A_t)f_j(r_t\mid A_t)$, the full gain splits exactly into
 
 $$
-D_E=n_E\log(p_M/p_G)+\sum_{t:\,r_t\in E}\log\frac{f_M(r_t\mid E)}{f_G(r_t\mid E)}.
+D=\underbrace{n_E\log\frac{p_M}{p_G}+(n-n_E)\log\frac{1-p_M}{1-p_G}}_{\text{event occurrence}}
++\underbrace{\sum_{t=1}^n\log\frac{f_M(r_t\mid A_t)}{f_G(r_t\mid A_t)}}_{\text{conditional density}}.
 $$
 
-The first term rewards assigning more mass to events that occurred. The second rewards getting their sizes and signs right. Neither accounts for non-events. Comparing $|p_j-n_E/350|$ uses all 350 days and answers the frequency question.
+The first term compares Bernoulli log scores across **all days**, including non-events. With constant probabilities it depends only on the event count, so it cannot assess timing. The second compares the sizes and signs of returns within each region. Changing the cutoff reallocates the gain between terms while preserving the total. All 12 sums matched the Phase 3 totals to within $1.2\times10^{-13}$ log units.
 
-[Table 14 · All 12 frequency errors and extreme log scores](../results/advantage_tails.csv)
+[Score decomposition at all three cutoffs](../results/advantage_occurrence.csv) · [Table 14 · Absolute frequency errors and extreme log scores](../results/advantage_tails.csv)
 
-**Tesla at the 95th percentile** illustrates the distinction. Four days exceeded 8.64%, an observed rate of 1.14%. GBM predicted 4.29% and Merton 5.41%. Merton had the larger frequency error, yet it gained 3.03 log units on those four days. Of that gain, 0.93 came from assigning more mass beyond the cutoff and 2.10 from the conditional density there. With no events the extreme sum is zero and the conditional mean is undefined. The three thresholds overlap, so their sums cannot be added.
+**At the 90th percentile**, Merton improved the event score for all four stocks. Both models overpredicted exceedances, and Merton assigned more probability to the many ordinary days. Conditional density accounted for 81.5% of Tesla’s gain, 88.4% of Nvidia’s and 64.7% of GameStop’s. ED differed. Event occurrence accounted for 88.0% of its gain.
+
+Nvidia’s largest gain on November 23, 2026 illustrates the separation. Its event contribution was −0.204 and its conditional contribution was +20.347. Together they supplied 20.143 of the 21.199 extreme-day log units (95.0%). Omitting just that score leaves a positive overall gain of 20.348 across 349 days.
+
+**At the 95th and 99th cutoffs**, conditional density contributed most of the gain for every stock. The event score favored Merton only for GME and ED at the 95th (4, 7, 1 and 2 events in TSLA, NVDA, GME and ED), and only for NVDA at the 99th (1, 3, 0 and 0). For NVDA, GBM’s 0.338% was closer to the observed 0.857% than Merton’s 1.457%. The log score penalized GBM more for assigning so little probability to the three events. Merton’s +0.464 event gain becomes −0.996 if the largest day is omitted. With zero events, the occurrence score favors the smaller probability automatically. These sparse counts cannot establish reliable far-tail calibration.
 
 ## Statistical validation
 
 [Table 15 · All intervals](../results/advantage_intervals.csv) · [Figure 17](../figures/17_advantage_intervals.png)
 
-We resampled paired daily gains and indicators together in overlapping blocks of 5, 10 or 20 trading days. Each length used 2,000 replicates with seed 20261221. The individual 95% percentile intervals below use five-day blocks. Each group sum is divided by **350**, so the two point estimates add to the overall daily gain. Table 13 instead reports means within each group.
+These intervals concern the ordinary and extreme groups in Phase 3. We resampled paired daily gains and indicators together in overlapping blocks of 5, 10 or 20 trading days. Each length used 2,000 replicates with seed 20261221. The individual 95% percentile intervals below use five-day blocks. Each group sum is divided by **350**, so the two point estimates add to the overall daily gain. Table 13 instead reports means within each group.
 
 | Stock | Ordinary contribution [95% interval] | Extreme contribution [95% interval] |
 |:--|--:|--:|

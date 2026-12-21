@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal
-from scipy.stats import norm, poisson
+from scipy.stats import bernoulli, norm, poisson
 
 import advantage as a
 
@@ -83,6 +83,53 @@ class AdvantageChecks(unittest.TestCase):
             if not n:
                 self.assertEqual(row["extreme_conditional_mean"], "")
                 self.assertEqual(float(row["extreme_sum"]), 0)
+
+    def test_occurrence_and_conditional_scores(self):
+        saved = a.read("advantage_occurrence")
+        self.assertEqual(len(saved), 12)
+        for stock, x, g, t, u, d, rows in self.samples:
+            ref, = [r for r in self.tables["decomposition"] if r["stock"] == stock]
+            for c, row in zip(u, rows, strict=True):
+                q = round(100*float(row["level"]))
+                result, = [r for r in saved if r["stock"] == stock and int(r["percentile"]) == q]
+                tail, = [r for r in self.tables["tails"]
+                         if r["stock"] == stock and int(r["percentile"]) == q]
+                event = abs(x) > c
+                pg, pm = a.gbm.tail(c, *g), a.merton.tail(c, t)
+                occ, cond = a.score_split(x, g, t, c, pg, pm)
+                # Independent Bernoulli score, including all non-events.
+                binary = bernoulli.logpmf(event.astype(int), pm)-bernoulli.logpmf(event.astype(int), pg)
+                assert_allclose(occ, binary, atol=1e-13, rtol=0)
+                assert_allclose(occ+cond, d, atol=1e-13, rtol=0)
+                assert_allclose([occ[event].sum(), cond[event].sum()],
+                                numbers(tail, "log_mass_term", "within_tail_term"), atol=1e-12, rtol=0)
+                assert_allclose(numbers(result, "events", "n", "gbm_pct", "merton_pct",
+                                        "occurrence", "conditional", "total"),
+                                [event.sum(), len(x), 100*pg, 100*pm, binary.sum(), cond.sum(),
+                                 float(ref["total_sum"])], atol=1e-12, rtol=0)
+                assert_allclose(occ.sum()+cond.sum(), float(ref["total_sum"]), atol=1e-12, rtol=0)
+                if q == 90:
+                    assert_allclose([(occ+cond)[mask].sum() for mask in (~event, event)],
+                                    numbers(ref, "ordinary_sum", "extreme_sum"), atol=1e-12, rtol=0)
+                if not event.any():
+                    self.assertAlmostEqual(occ.sum(), len(x)*np.log((1-pm)/(1-pg)), places=12)
+
+    def test_nvda_largest_extreme(self):
+        _, x, g, t, u, d, rows = next(r for r in self.samples if r[0] == "NVDA")
+        event = abs(x) > u[0]
+        i = np.flatnonzero(event)[d[event].argmax()]
+        self.assertEqual(str(a.load_panel()[0][-len(x):][i]), "2026-11-23")
+        self.assertAlmostEqual(d[i]/d[event].sum(), .95017717, places=7)
+        occ, cond = a.score_split(x, g, t, u[0], *numbers(rows[0], "gbm_prob", "merton_prob"))
+        assert_allclose([occ[i], cond[i], d.sum()-d[i]],
+                        [-.20417827, 20.34723546, 20.34832616], atol=1e-8, rtol=0)
+        # At the highest cutoff log score and absolute frequency error rank the fits differently.
+        pg, pm = numbers(rows[-1], "gbm_prob", "merton_prob")
+        rare, _ = a.score_split(x, g, t, u[-1], pg, pm)
+        freq = (abs(x) > u[-1]).mean()
+        self.assertLess(abs(pg-freq), abs(pm-freq))
+        self.assertGreater(rare.sum(), 0)
+        self.assertLess(rare.sum()-rare[i], 0)
 
     def test_paired_intervals(self):
         self.assertEqual(len(self.tables["intervals"]), 12)

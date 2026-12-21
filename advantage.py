@@ -82,6 +82,32 @@ def compare_tails(stock, x, g, theta, u, d, rows):
                    log_mass_term=mass, within_tail_term=conditional)
 
 
+def score_split(x, g, theta, cutoff, pg, pm):
+    """Per-day Bernoulli and within-region log scores, Merton minus GBM."""
+    event = abs(x) > cutoff
+    lg = np.where(event, np.log(pg), np.log1p(-pg))
+    lm = np.where(event, np.log(pm), np.log1p(-pm))
+    conditional = (merton.logpdf(x, theta)-lm) - (norm.logpdf(x, *g)-lg)
+    return lm-lg, conditional
+
+
+def occurrence_scores(stock, x, g, theta, u, d, rows):
+    """The same total is partitioned three ways, once per frozen cutoff."""
+    for q, cutoff, saved in zip(LEVELS, u, rows, strict=True):
+        pg, pm = float(saved["gbm_prob"]), float(saved["merton_prob"])
+        occurrence, conditional = score_split(x, g, theta, cutoff, pg, pm)
+        event = abs(x) > cutoff
+        assert_allclose(occurrence+conditional, d, atol=1e-13, rtol=0)
+        total = occurrence.sum()+conditional.sum()
+        assert_allclose([total, (occurrence+conditional)[event].sum(),
+                         (occurrence+conditional)[~event].sum()],
+                        [d.sum(), float(saved["test_log_gain_above"]),
+                         float(saved["test_log_gain_at_or_below"])], atol=1e-12, rtol=0)
+        yield dict(stock=stock, percentile=round(100*q), n=len(x), events=int(event.sum()),
+                   gbm_pct=100*pg, merton_pct=100*pm, occurrence=occurrence.sum(),
+                   conditional=conditional.sum(), total=total)
+
+
 def shape(stock, x, g, theta, u, d):
     """Locate sign changes on the displayed domain and isolate the weighted K=0 density."""
     m, sd, rate, jump, jsd = theta
@@ -240,14 +266,16 @@ def main():
     check_data()
     previous = read("validation_likelihood")+read("validation_block_sensitivity")
     groups, tails, shapes, intervals, curves = [], [], [], [], {}
+    scores = []
     for stock, x, g, theta, u, d, rows in samples():
         groups.append(decomposition(stock, x, d, u[0]))
         tails.extend(compare_tails(stock, x, g, theta, u, d, rows))
+        scores.extend(occurrence_scores(stock, x, g, theta, u, d, rows))
         summary, curves[stock] = shape(stock, x, g, theta, u, d)
         shapes.append(summary)
         intervals.extend(uncertainty(stock, d, abs(x) > u[0], previous))
     for name, rows in [("decomposition", groups), ("tails", tails), ("shape", shapes),
-                       ("intervals", intervals)]:
+                       ("intervals", intervals), ("occurrence", scores)]:
         write_table(f"advantage_{name}.csv", list(rows[0]), [list(r.values()) for r in rows])
     figure15(groups)
     figure16(curves)
