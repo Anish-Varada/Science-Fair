@@ -1,5 +1,6 @@
 """Run the complete offline analysis in a new directory and compare it with the record."""
 
+import argparse
 import csv
 import hashlib
 import math
@@ -43,13 +44,17 @@ def compare_csv(original, rebuilt):
                 raise ValueError(f"{original.name}, line {line}, column {col}: {x!r} vs {y!r}")
 
 
-def compare(root, run):
+def compare(root, run, robustness=False):
     from PIL import Image, ImageChops
 
-    files = sorted(p.relative_to(run) for f, ext in [("results", "*.csv"), ("figures", "*.png")]
+    files = sorted(p.relative_to(run) for f, ext in [("results", "*.csv"), ("figures", "*.png"),
+                                                    ("figures", "*.pdf")]
                    for p in (run / f).rglob(ext))
+    manifests = ["docs/reference.sha256"]
+    if robustness:
+        manifests.append("docs/robustness.sha256")
     expected = {Path(line.split()[1]): line.split()[0]
-                for line in (root / "docs/reference.sha256").read_text().splitlines()}
+                for manifest in manifests for line in (root / manifest).read_text().splitlines()}
     if set(files) != set(expected):
         raise ValueError(f"Unexpected or missing outputs: {set(files) ^ set(expected)}")
     identical = 0
@@ -71,6 +76,8 @@ def compare(root, run):
         elif name.suffix == ".csv":
             compare_csv(old, new)
             print(f"Within numeric tolerance: {name}")
+        elif name.suffix == ".pdf":
+            raise ValueError(f"Vector output differs: {name}. Inspect the retained run.")
         else:
             with Image.open(old) as a, Image.open(new) as b:
                 if a.size != b.size or ImageChops.difference(a.convert("RGB"), b.convert("RGB")).getbbox():
@@ -80,6 +87,9 @@ def compare(root, run):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--robustness", action="store_true", help="also run the 35-asset supplement")
+    expanded = parser.parse_args().robustness
     check_data()
     scratch = ROOT / ".reproduction"
     scratch.mkdir(exist_ok=True)
@@ -87,9 +97,20 @@ def main():
     print(f"Isolated output: {run.relative_to(ROOT)}", flush=True)
     for folder in ("src", "tests", "data", "figures", "results", "docs"):
         (run/folder).mkdir()
-    for pattern in ("*.py", "src/*.py", "tests/*.py", "data/SHA256SUMS",
-                    "data/TSLA.csv", "data/daily.csv", "docs/reference.sha256"):
+    patterns = ["*.py", "src/*.py", "tests/*.py", "data/SHA256SUMS",
+                "data/TSLA.csv", "data/daily.csv", "docs/reference.sha256"]
+    if expanded:
+        (run/"data/robustness").mkdir()
+        patterns.append("data/robustness.sha256")
+        for line in (ROOT/"data/robustness.sha256").read_text().splitlines():
+            expected, name = line.split()
+            if not (ROOT/name).is_file() or digest(ROOT/name) != expected:
+                raise ValueError(f"{name} missing or changed. See docs/robustness_data.md")
+            patterns.append(name)
+    for pattern in patterns:
         for source in ROOT.glob(pattern):
+            if not expanded and source.name == "test_robustness.py":
+                continue
             shutil.copyfile(source, run/source.relative_to(ROOT))
     env = dict(os.environ, MPLCONFIGDIR=str(run/".mplconfig"),
                XDG_CACHE_HOME=str(run/".cache"), PYTHONHASHSEED="0")
@@ -101,10 +122,12 @@ def main():
         execute(stage)
         if stage == "phase2.py":
             execute("-c", "from src.surge import make_surge; make_surge('figures/S3_gme_january_2021.png')")
+    if expanded:
+        execute("robustness.py")
     execute("-m", "unittest", "discover", "-s", "tests", "-v")
     check_data(run)
     check_data()
-    compare(ROOT, run)
+    compare(ROOT, run, expanded)
     print("Reproduction passed. The recorded tables and figures agree with the regenerated analysis.")
 
 

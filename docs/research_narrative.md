@@ -116,6 +116,12 @@ All three block lengths gave positive ordinary and overall intervals for every s
 
 The original [parameter updating](../results/phase3_findings.md) and [sensitivity and attribution](../results/phase4_findings.md) studies belong in the appendix. They compare two Merton fits over 243 days in 2026. Their estimates and cutoffs differ from those used here.
 
+## Supplement — Cross-Sector Robustness
+
+The [expanded comparison](../results/robustness/findings.md) kept the original test dates and methods. Across 33 deliberately selected stocks, three per GICS sector, Merton improved the average test log score in all 11 sectors. It won for 30 stocks. HD, PG and JNJ favored GBM. Ordinary contributions were positive for all 33 stocks and in every training-volatility group. Only eight stocks gained on extreme days.
+
+All 33 core fits showed the same four density crossings in the examined ranges. Yet Merton came closer to observed frequencies for 28 stocks at the 90th cutoff, 16 at the 95th and eight at the 99th. Twelve had no 99th-cutoff events. The mixture’s shape generalized more consistently than its frequency accuracy. The synchronized five-day bootstrap interval for the equal-sector mean gain was [+0.0583, +0.1002] per day. These stocks share dates and three were in the original investigation. GME and SPY remain separate references.
+
 ## Conclusion
 
 The mixture can concentrate density around small moves while retaining substantial probability for very large moves. The frequent central observations supplied the most consistent gain. Whether the altered tails improved event frequencies depended on the cutoff and the returns that actually occurred. Better overall likelihood alone cannot establish better extreme-event prediction.

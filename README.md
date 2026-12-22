@@ -21,6 +21,12 @@ The colored curves compare density at a particular return. The probability of cr
 
 [Table 15](results/advantage_intervals.csv) and [Figure 17](figures/17_advantage_intervals.png) show paired moving-block bootstrap intervals. The ordinary and overall contributions were positive across all three block lengths for each stock. Only ED’s extreme contribution consistently excluded zero, on the negative side.
 
+## Cross-Sector Robustness
+
+The [supplement](results/robustness/findings.md) repeats the same test on 33 core stocks across all 11 GICS sectors. GME and SPY are separate references. Merton gained on ordinary days for all 33 and overall for 30. Its absolute frequency error was smaller for 28, 16 and eight stocks at the 90th, 95th and 99th cutoffs. See the [sample and data audit](docs/robustness_data.md) for the historical classification checks, volatility groups and sampling limits.
+
+[Figure 18 · Stock scores](figures/18_sector_likelihood.pdf) · [Figure 19 · Volatility groups](figures/19_volatility_contributions.pdf) · [Figure 20 · Frequency errors](figures/20_extreme_calibration.pdf)
+
 ## Supporting evidence and original experiments
 
 [Jump-rate profiles](results/validation_report.md) and [prediction stability](results/verification_report.md) show how poorly identified parameters can affect far-tail estimates. In GameStop’s 2022–23 profile, nearly equivalent fits gave a 106-fold range of probabilities at the highest cutoff, a difference of only 0.0175 percentage points.
@@ -46,10 +52,16 @@ source .venv/bin/activate
 python -m pip install -r requirements.txt
 ```
 
-Run the full analysis with the environment active
+Run the original investigation with the environment active
 
 ```sh
 python reproduce.py
+```
+
+To include **Cross-Sector Robustness** in the same isolated run, supply the [additional frozen inputs](docs/robustness_data.md) and use the following command. It verifies the 53 original outputs and [16 supplement outputs](docs/robustness.sha256), including vector PDFs with deterministic metadata.
+
+```sh
+python reproduce.py --robustness
 ```
 
 Allow several minutes for the 3,840 profile starts and figure rendering. The command runs the pilot, four-stock phases, [GameStop supplement](figures/S3_gme_january_2021.png), validation, verification, the paper analysis and tests in a fresh `.reproduction/run-*` directory. Each run retains local input copies and all regenerated outputs. Running individual stage scripts directly can overwrite their outputs.
@@ -73,7 +85,7 @@ Maximum likelihood selects parameters that maximize the sum of training log dens
 ## Repository guide
 
 - [src](src/) contains data checks, model functions and plotting code. [tests](tests/) covers numerical identities, estimation windows, resampling and reproduction.
-- [results](results/) contains tables, reports and mathematical derivations. [figures](figures/) contains Figures 1–17 and S1–S3. Both retain the original pilot under `tsla_2025/`.
+- [results](results/) contains tables, reports and mathematical derivations. [figures](figures/) contains Figures 1–20 and S1–S3. Both retain the original pilot under `tsla_2025/`.
 - [docs](docs/) contains audits and reference hashes. [data](data/) describes the frozen snapshots. Earlier reports retain local links to quotes and the per-day return export.
 
 ## Limitations

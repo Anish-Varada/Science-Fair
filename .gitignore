@@ -31,5 +31,6 @@ secrets.*
 
 # Licensed snapshots and the per-date return export stay on the local machine.
 data/*.csv
+data/robustness/
 results/phase4_daily.csv
 
