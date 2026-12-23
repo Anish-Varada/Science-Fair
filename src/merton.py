@@ -1,7 +1,7 @@
 """Daily compound Poisson–Gaussian log returns, with training-only estimation."""
 
 import numpy as np
-from scipy.optimize import brentq, minimize
+from scipy.optimize import minimize
 from scipy.special import gammaln, logsumexp, ndtr
 from scipy.stats import poisson
 
@@ -9,6 +9,7 @@ TOL = 1e-14  # Maximum omitted Poisson probability, not a relative PDF error bou
 
 
 def components(m, sigma, rate, mu_j, sigma_j):
+    """Poisson log weights and conditional normal means and variances."""
     if not (sigma > 0 and sigma_j > 0 and rate >= 0):
         raise ValueError("Invalid diffusion scale, jump scale or intensity")
     if rate == 0:
@@ -41,24 +42,12 @@ def logpdf(x, theta, gradient=False):
 
 
 def tail(u, theta):
+    """Two-sided exceedance probability for an absolute return threshold."""
     log_w, means, var = components(*theta)
     u = np.asarray(u)[..., None]
     sd = np.sqrt(var)
     both = ndtr((-u - means) / sd) + ndtr((means - u) / sd)
     return np.sum(np.exp(log_w) * both, axis=-1)
-
-
-def quantiles(levels, theta):
-    """Invert the signed return CDF, distinct from quantiles of |r|."""
-    log_w, means, var = components(*theta)
-    sd = np.sqrt(var)
-    weights = np.exp(log_w)
-
-    def cdf(x):
-        return weights @ ndtr((x - means) / sd)
-
-    lo, hi = min(means - 10 * sd), max(means + 10 * sd)
-    return np.array([brentq(lambda x: cdf(x) - q, lo, hi) for q in levels])
 
 
 def fit(train):

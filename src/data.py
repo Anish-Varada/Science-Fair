@@ -1,12 +1,36 @@
 """Read the frozen Yahoo Finance daily adjusted closes in trading order."""
 
+import csv
+import hashlib
+import json
+from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
+from scipy.stats import kurtosis, skew
+from numpy.testing import assert_array_equal
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 STOCKS = {"TSLA": "Tesla", "NVDA": "Nvidia", "GME": "GameStop", "ED": "Consolidated Edison"}
 LEVELS = np.array([0.90, 0.95, 0.99])
+ROOT = DATA.parent
+# Sample specified before scoring. Codes follow the February 2025 GICS framework.
+SECTORS = {
+    "Information Technology": (45, "NVDA MSFT INTC"),
+    "Consumer Discretionary": (25, "TSLA MCD HD"),
+    "Consumer Staples": (30, "PG KO WMT"),
+    "Financials": (40, "JPM GS PGR"),
+    "Health Care": (35, "JNJ UNH ISRG"),
+    "Energy": (10, "XOM CVX SLB"),
+    "Industrials": (20, "CAT UNP DE"),
+    "Materials": (15, "LIN FCX NUE"),
+    "Real Estate": (60, "O AMT PLD"),
+    "Utilities": (55, "ED NEE DUK"),
+    "Communication Services": (50, "META VZ DIS"),
+}
+CORE = {s: sector for sector, (_, names) in SECTORS.items() for s in names.split()}
+ROLES = {**dict.fromkeys(CORE, "core"), "GME": "stress", "SPY": "benchmark"}
+GROUPS = ("Lower", "Middle", "Higher")
 
 
 def load_returns():
@@ -56,7 +80,101 @@ def load_panel():
 
 
 def split_returns(returns):
-    """Adapt the previous project's training-only absolute event threshold."""
-    n = int(np.floor(0.8 * len(returns)))
+    """Use only the first 1,400 observations for the three absolute cutoffs."""
+    if len(returns) != 1750:
+        raise ValueError("Expected exactly 1,750 daily returns")
+    n = 1400
     train, test = returns[:n], returns[n:]
     return train, test, np.quantile(np.abs(train), LEVELS)
+
+
+def digest(file):
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
+def check_data(root=ROOT):
+    for entry in (root / "data/SHA256SUMS").read_text().splitlines():
+        expected, name = entry.split()
+        path = root / "data" / name
+        if not path.is_file() or digest(path) != expected:
+            raise ValueError(f"{name} missing or changed. See data/README.md for the frozen input requirements.")
+
+
+def panel():
+    """Check raw files, session dates, corporate actions and adjusted price ratios."""
+    check_data()
+    dates, original = load_panel()
+    calendar = np.r_[np.datetime64("2020-01-02"), dates].astype(str)
+    hashes = {Path(name).stem: sha for sha, name in
+              (line.split() for line in (ROOT/"data/robustness.sha256").read_text().splitlines())}
+    if set(hashes) != set(ROLES)-original.keys():
+        raise ValueError("Snapshot list differs from the frozen sample")
+    with (ROOT/"data/daily.csv").open() as f:
+        old = list(csv.DictReader(f))
+
+    def day(timestamp):
+        return datetime.fromtimestamp(timestamp, timezone.utc).date().isoformat()
+
+    returns, audit = {}, []
+    for stock in ROLES:
+        if stock in original:
+            rows = [r for r in old if r["ticker"] == stock]
+            days = [r["date"] for r in rows]
+            adj, close, dividends, splits = np.array([[float(r[k]) for r in rows] for k in
+                ("adjusted_close_usd", "split_adjusted_close_usd", "cash_dividend_usd", "split_factor")])
+        else:
+            path = ROOT/f"data/robustness/{stock}.json"
+            if not path.is_file() or digest(path) != hashes[stock]:
+                raise ValueError(f"Missing or changed {stock} input. See data/README.md")
+            data = json.loads(path.read_bytes())["chart"]["result"][0]
+            meta = data["meta"]
+            if (meta["symbol"], meta["currency"], meta["instrumentType"]) != (
+                    stock, "USD", "ETF" if stock == "SPY" else "EQUITY"):
+                raise ValueError(f"Unexpected provider metadata for {stock}")
+            days = list(map(day, data["timestamp"]))
+            adj = np.array(data["indicators"]["adjclose"][0]["adjclose"], float)
+            close = np.array(data["indicators"]["quote"][0]["close"], float)
+            dividends, splits = np.zeros(len(days)), np.ones(len(days))
+            for action in data.get("events", {}).get("dividends", {}).values():
+                ex_date = day(action["date"])
+                if days[0] <= ex_date <= days[-1]:
+                    dividends[days.index(ex_date)] += action["amount"]
+            for action in data.get("events", {}).get("splits", {}).values():
+                splits[days.index(day(action["date"]))] *= action["numerator"]/action["denominator"]
+        assert_array_equal(days, calendar, err_msg=stock)
+        if (not np.isfinite([adj, close, dividends, splits]).all() or np.any(adj <= 0)
+                or np.any(dividends < 0) or np.any(splits <= 0) or np.any(close <= dividends)):
+            raise ValueError(f"Invalid prices or actions for {stock}")
+        r = np.log(adj[1:]/adj[:-1])
+        residual = abs(r-np.log(close[1:]/(close[:-1]-dividends[1:])))
+        # Small distribution factors such as Realty Income's spin-off need separate review.
+        large_split = abs(np.log(splits[1:])) > .1
+        if residual.max() > 1e-6 or np.any(abs(r[large_split]) >= .5*abs(np.log(splits[1:][large_split]))):
+            raise ValueError(f"Inspect corporate actions for {stock}")
+        if stock in original:
+            assert_array_equal(r, original[stock])
+        returns[stock] = r
+        audit.append(dict(stock=stock, closes=len(adj), dividends=int(sum(dividends > 0)),
+                          action_factors=" | ".join(f"{d} {f:g}" for d, f in zip(days, splits) if f != 1),
+                          max_adjustment_error=residual.max(),
+                          abs_log_move_ge_20pct=" | ".join(dates[abs(r) >= .20].astype(str))))
+    return dates, returns, audit
+
+
+def classify(training):
+    """Receive training arrays only. The reference assets cannot shift either boundary."""
+    sd = {s: x.std(ddof=1) for s, x in training.items()}
+    cuts = np.quantile([sd[s] for s in CORE], [1/3, 2/3])
+    rows = []
+    for s, x in training.items():
+        sector = CORE.get(s, "")
+        row = dict(stock=s, role=ROLES[s], gics=SECTORS[sector][0] if sector else "",
+                   sector=sector, volatility=GROUPS[np.searchsorted(cuts, sd[s])],
+                   training_n=len(x), daily_sd_pct=100*sd[s], annual_sd_pct=100*np.sqrt(252)*sd[s],
+                   skew=skew(x, bias=False), excess_kurtosis=kurtosis(x, bias=False),
+                   max_abs_pct=100*max(abs(x)))
+        for q, u in zip((90, 95, 99), np.quantile(abs(x), LEVELS)):
+            row[f"u{q}_pct"] = 100*u
+            row[f"above_{q}"] = int(sum(abs(x) > u))
+        rows.append(row)
+    return rows, cuts

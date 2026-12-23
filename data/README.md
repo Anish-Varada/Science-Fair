@@ -1,14 +1,24 @@
-# Frozen inputs
+# Offline inputs
 
-The analyses require the two original, locally held CSV files listed in [SHA256SUMS](SHA256SUMS). The [Yahoo Finance redistribution policy](https://help.yahoo.com/kb/SLN2310.html) prohibits sharing the underlying quotes. A clone supplies the code, aggregate results and figures. Full offline reproduction also requires an authorized copy of each exact snapshot. Keep the files unmodified, including line endings, in this directory. The program refuses mismatched inputs and never refreshes data.
+The project uses historical daily adjusted closes from Yahoo Finance. The original source restrictions apply. Keep the raw quotes, provider responses and individual daily returns private. Git contains aggregate estimates, diagnostics and hashes. A fresh clone needs authorized local copies of the exact price snapshots. Repeating a query may produce different metadata, revisions or adjustments.
 
-| File | Fields in order | Coverage |
-|:--|:--|:--|
-| `TSLA.csv` | `date,adjusted_close_usd` | 1,508 Tesla closes, January 2, 2020–December 31, 2025 |
-| `daily.csv` | `ticker,date,adjusted_close_usd,split_adjusted_close_usd,cash_dividend_usd,split_factor` | 1,751 closes per stock through December 18, 2026 |
+## Required files
 
-The contemporaneous project notes record Yahoo Finance chart data retrieved December 19, 2026. Session dates use the US trading date. The adjusted-close field came from `indicators.adjclose[0].adjclose`. Missing corporate actions use zero cash dividend and a split factor of one. No provider JSON responses or independent attestations were retained.
+| Relative to this folder | Content | Integrity record |
+|---|---|---|
+| `TSLA.csv` | 1,508 adjusted closes from January 2, 2020 through December 31, 2025, for calendar and overlap checks | [SHA256SUMS](SHA256SUMS) |
+| `daily.csv` | 1,751 prices and corporate actions per symbol through December 18, 2026 for TSLA, NVDA, ED and GME | [SHA256SUMS](SHA256SUMS) |
+| `robustness/{symbol}.json` | 31 complete Yahoo chart responses, one per additional symbol | [Paths and hashes](robustness.sha256) |
+| [fits.csv](fits.csv) | Frozen training parameters extracted at full precision from the original model performance file | [Estimation hashes](estimation.sha256) |
 
-The original queries used the Yahoo chart endpoint `/v8/finance/chart/{ticker}` with daily frequency, dividends, splits and adjusted close enabled. Both used Unix start 1577836800 and exclusive ends 1767225600 for the Tesla pilot and 1797638400 for the four-stock panel. A new query could give revised values. See the [integrity audit](../docs/data_audit.md) for checks and caveats.
+The [original optimizer record](../results/supplementary/optimization.csv) is also a frozen input. Preserve line endings and filenames. Run `python reproduce.py` at the repository root to verify inputs and rebuild outputs. Paths in SHA256SUMS are relative to this folder. The two other manifests use repository-relative paths.
 
-The daily return and attribution file `results/phase4_daily.csv` is also local. Phase 4 recreates it inside each reproduction run. Earlier reports retain their original local file links.
+## Provenance and checks
+
+Project records date the CSV extracts to December 19, 2026 and the JSON downloads to December 21 Pacific time. The original CSV fields in order are `date, adjusted_close_usd` and `ticker, date, adjusted_close_usd, split_adjusted_close_usd, cash_dividend_usd, split_factor`. Missing dividends are zero and missing split factors are one. CSV source responses were not retained.
+
+The chart query used daily observations beginning at Unix time 1577836800, exclusive end 1797638400 (1767225600 for the shorter calendar file), dividends, splits and adjusted close. JSON files retain provider metadata. Only the historical series and in-window corporate actions enter the calculations.
+
+The [manifest](../results/tables/asset_manifest.csv) identifies 33 companies and two separate reference assets. Sector codes follow the February 2025 GICS methodology. The original audit checked the core assignments against the July 24, 2025 constituent snapshot of `datasets/s-and-p-500-companies` at revision `b805436a73144020c699a6e671ef805ba795f51b`. This secondary check cannot authenticate every point-in-time identifier. Provider histories link FB to META and span Linde’s reorganization. Realty Income has a recorded distribution factor associated with the Orion spin-off. The GameStop reference omits separate warrant value.
+
+The [loader](../src/data.py) checks all 35 series against the same US session dates, uses adjusted prices once and compares each log return to $\log(C_t/(C_{t-1}-D_t))$ with tolerance $10^{-6}$. Here $C$ is split-adjusted close and $D$ is cash dividend. The [action audit](../results/supplementary/audit.csv) records counts, factors and dates flagged for large moves. The tests verify byte integrity and internal consistency. They cannot establish the accuracy of every vendor quote.
