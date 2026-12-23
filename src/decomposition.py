@@ -7,7 +7,7 @@ from scipy.special import logsumexp
 from scipy.stats import norm
 
 from . import merton
-from .data import CORE, SECTORS, GROUPS, split_returns
+from .data import CORE, split_returns
 from .validation import REPS, SEED
 
 REGIONS = ("central", "intermediate", "tails")
@@ -164,20 +164,16 @@ def partition(panel, scores):
     return d, mask, extreme, daily
 
 
-def regional_analysis(panel, manifest, scores, draws, export):
+def regional_analysis(membership, scores, draws, export, partitions):
     """Cross the sign regions with the frozen training cutoff and audit both margins."""
     names = list(CORE)
-    d, mask, extreme, daily = partition(panel, scores)
+    d, mask, extreme, daily = partitions
     totals = daily.sum(axis=1)
     stocks, regions, cells, groups, ci = [], [], [], [], []
     for j, s in enumerate(names):
         stocks.append(contributions(s, totals[j]))
         assert_allclose(totals[j].sum(), scores[s][0]["total_gain"], atol=1e-10, rtol=0)
 
-    membership = {"All": names, **{k: v.split() for k, (_, v) in SECTORS.items()}}
-    for level in GROUPS:
-        membership[level] = [r["stock"] for r in manifest
-                             if r["role"] == "core" and r["volatility"] == level]
     for key, members in {**{s: [s] for s in names}, **membership}.items():
         ix = [names.index(s) for s in members]
         for k, region in enumerate(REGIONS):

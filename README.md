@@ -1,23 +1,33 @@
 # What jumps change in daily stock returns
 
-**Why does adding jumps to geometric Brownian motion improve predictive likelihood, and how much of the improvement comes from ordinary fluctuations?**
+**Why does adding jumps to geometric Brownian motion improve predictive likelihood, and how does the gain vary with the size of a daily move?**
 
-A Gaussian model uses one scale for quiet days and large moves. Merton’s model combines Brownian fluctuations with a random number of jumps. The mixture can put more density near zero and far out in the tails, leaving less in between. How often returns fall in each region determines which model scores higher.
+Merton’s jump model earned a higher test log score for **30 of 33 stocks** across 11 sectors. Small moves supplied more than the entire net gain. Excluding them from the score left Merton ahead for just **five** stocks.
 
-[Findings](docs/findings.md) · [Mathematics](docs/mathematics.md) · [Methodology](docs/methodology.md) · [Figure gallery](figures/main/)
+[Findings](docs/findings.md) · [Mathematics](docs/mathematics.md) · [Methodology](docs/methodology.md) · [Six figures](figures/main/)
 
-![The median stock’s fitted densities and the contributions of the three regions across 33 stocks](figures/main/04_density_regions.png)
+![Test log-score contributions by decile of absolute training returns](figures/main/04_deciles.png)
 
-## Evidence
+## Where the gain came from
 
-We compared frozen maximum likelihood fits on **33 stocks across 11 sectors**. Each stock supplied 1,400 training returns followed by 350 unseen returns. We added the daily log density differences, Merton minus GBM, using two partitions of the same observations.
+We used 1,400 daily log returns per stock to estimate the models and define size cutoffs, then scored both frozen models on the next 350 days. Size depends only on each stock’s historical absolute returns. Each contribution divides the summed log density difference, Merton minus GBM, by all 11,550 stock-days.
 
-- **Overall**, Merton led for 30 stocks. Its mean gain was 0.0769 log units per stock-day (synchronized 95% block interval 0.0583 to 0.1002).
-- **By size**, ordinary days contributed positively for all 33 stocks. Extreme days, beyond the training 90th percentile of absolute returns, contributed positively for eight.
-- **By density crossings**, the center supplied 75.8% of gross positive gains. Intermediate moves erased 61.0% of gross gains. Excluding the center left only two positive stock totals. Excluding the far tails left 21.
-- **By event frequency**, Merton was closer for 28, 16 and eight stocks at the 90th, 95th and 99th percentiles respectively.
+| Move size | Training percentile | Stock-days | Contribution | Stocks favoring Merton |
+|---|---|---:|---:|---:|
+| Small | Up to 50th | 5,663 | +0.1298 | 33/33 |
+| Intermediate | Above 50th through 90th | 4,829 | −0.0407 | 2/33 |
+| Large | Above 90th | 1,058 | −0.0122 | 8/33 |
+| Overall | All | 11,550 | **+0.0769** | **30/33** |
 
-A model selected for overall density fit still needs a separate check at the threshold used for monitoring. The sample was deliberately selected, the stocks share one test period, and the rarest counts are sparse.
+The overall 95% block interval was +0.0583 to +0.1002. The large-move interval included zero. The [deciles](results/tables/deciles.csv) show that Merton’s largest average loss occurred in the 80th–90th percentile band.
+
+### Why the curves matter
+
+Merton can assign some variability to jumps and fit a narrower Brownian component. For all 33 stocks, the entire small band fell inside the [fitted central region](figures/main/05_density_regions.pdf) where Merton assigned higher density. That explains the direction of the small-move scores. The test data tell us how often those moves occurred and whether their gains outweighed losses elsewhere.
+
+Overall fit and event frequency are different objectives. Merton came closer to the observed frequency for 28, 16 and eight stocks at the 90th, 95th and 99th cutoffs. A model used for monitoring needs a separate check at the relevant threshold.
+
+The three-band and decile analyses are **exploratory**. They were developed after examining earlier results on this same test period. The companies were deliberately selected, share trading dates and have few observations at the highest cutoffs.
 
 ## Reproduce
 
@@ -37,7 +47,7 @@ Run the complete offline evaluation from the repository root.
 python reproduce.py
 ```
 
-The command verifies input hashes, reconstructs scores from archived fits without refitting, regenerates the tables and five figures, and runs the tests. It writes to the published output paths. Run tests separately with `python -m unittest discover -s tests -v`.
+The command verifies input hashes, reconstructs scores from archived fits without refitting, regenerates the tables and six figures, and runs the tests. It writes to the published output paths. Run tests separately with `python -m unittest discover -s tests -v`.
 
 ## Repository
 
@@ -45,7 +55,7 @@ The command verifies input hashes, reconstructs scores from archived fits withou
 |---|---|
 | [data](data/) | Input instructions, checksums and frozen parameters |
 | [src](src/) | Data checks, models, scoring, region analysis, bootstrap and plotting |
-| [results/tables](results/tables/) | Stock and group results, including the [joint breakdown](results/tables/cross_tab.csv) |
+| [results/tables](results/tables/) | [Size bands](results/tables/magnitude.csv), deciles, [joint breakdown](results/tables/magnitude_regions.csv) and original scores |
 | [results/supplementary](results/supplementary/) | Archived optimization records, intervals, influence and audit checks |
-| [figures/main](figures/main/) | Five vector PDFs and matching 360 dpi PNGs |
+| [figures/main](figures/main/) | Six vector PDFs and matching 360 dpi PNGs |
 | [docs](docs/) and [tests](tests/) | Technical account and verification suite |

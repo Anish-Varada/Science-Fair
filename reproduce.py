@@ -22,7 +22,7 @@ def main():
         result = unittest.TextTestRunner(verbosity=1).run(suite)
         if not result.wasSuccessful() or not result.testsRun:
             raise SystemExit(1)
-        print("Verified 33 stocks, 11,550 held-out returns and five figures.")
+        print("Verified 33 stocks, 11,550 held-out returns and six figures.")
 
 
 if __name__ == "__main__":

@@ -89,9 +89,27 @@ D_A=\sum_{t:r_t\in A}d_t,\qquad
 \frac{D_A}{T}=\frac{n_A}{T}\frac{D_A}{n_A}.
 $$
 
-Thus both frequency and average size matter. An empty set contributes zero with undefined conditional mean. For center $C$, intermediate $I$ and tails $F$, the partition gives $D=D_C+D_I+D_F$. Gross positive gain is $D_C+D_F$ for the observed sign pattern. The center share is $D_C/(D_C+D_F)$ and the fraction offset is $-D_I/(D_C+D_F)$. Both are undefined when gross gain vanishes.
+Thus both frequency and average size matter. An empty set contributes zero with undefined conditional mean.
 
-A second partition uses $O=\{|r|\le u\}$ and $E=\{|r|>u\}$. For every region $A$, $D_A=D_{A\cap O}+D_{A\cap E}$. Summing by columns gives $D=D_O+D_E$. The signs within a column can differ.
+### Size bands and fitted density regions
+
+Let $S,B,L$ denote the small, intermediate and large bands of absolute returns formed from the [training percentiles](methodology.md). Write $D_j$ for the summed gain in training decile $j$ evaluated on test observations. Additivity gives
+
+$$
+D=D_S+D_B+D_L=\sum_{j=1}^5 D_j+\sum_{j=6}^9 D_j+D_{10}.
+$$
+
+The original ordinary and extreme totals are $D_O=D_S+D_B$ and $D_E=D_L$ at the 90th cutoff. Separately, the four ordered fitted crossings $c_1<c_2<0<c_3<c_4$ define a center $C$, two shoulders $I$ and far tails $F$. For the observed signs, $D_C+D_F$ is gross positive gain, and the fraction offset by shoulder losses is $-D_I/(D_C+D_F)$. The center share is $D_C/(D_C+D_F)$. Both ratios are undefined when gross gain vanishes.
+
+Each size band splits across the three fitted regions. For example, $D_B=D_{B\cap C}+D_{B\cap I}+D_{B\cap F}$. Summing the nine cells in either direction gives the same $D$.
+
+**What can the fits determine by themselves?** Let $u_q$ be the training quantile of absolute returns. If $u_{0.50}<\min(-c_2,c_3)$, the whole interval $[-u_{0.50},u_{0.50}]$ lies inside the center. Every small return then has positive gain. Similarly, if
+
+$$
+\max(-c_2,c_3)<u_{0.80}<u_{0.90}<\min(-c_1,c_4),
+$$
+
+both sides of decile 9 lie in the shoulders. Every return in that decile has negative gain. These are empirical comparisons of two sets of boundaries. They do not follow from the percentile definitions. Even when the signs are fixed, the observed counts and score magnitudes determine the net result.
 
 ## Tail probabilities and the event score
 

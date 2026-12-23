@@ -8,7 +8,8 @@ from scipy.stats import norm
 from . import gbm, merton
 from .data import CORE, GROUPS, LEVELS, ROOT, SECTORS, classify, digest, panel, split_returns
 from .validation import BLOCKS, block_indices, intervals
-from .decomposition import advantage, crossings, regional_analysis
+from .decomposition import advantage, crossings, partition, regional_analysis
+from .magnitude import magnitude_analysis
 
 PARAMS = ["m", "sigma", "lambda", "mu_J", "sigma_J"]
 OUT = ROOT / "results"
@@ -170,8 +171,10 @@ def analyze():
     draws = {b: block_indices(350, b) for b in BLOCKS}
     ci = [row for s, r in scores.items() for row in intervals(s, r[3], draws)]
     sectors, volatility, omitted = [], [], []
+    membership = {"All": list(CORE)}
     for sector, (_, tickers) in SECTORS.items():
         names = tickers.split()
+        membership[sector] = names
         row, daily = summarize(sector, names, scores)
         sectors.append(row)
         ci.extend(intervals(sector, daily, draws))
@@ -182,6 +185,7 @@ def analyze():
         ci.extend(intervals(label, daily, draws))
     for group in GROUPS:
         names = [r["stock"] for r in manifest if r["role"] == "core" and r["volatility"] == group]
+        membership[group] = names
         row, daily = summarize(group, names, scores)
         volatility.append(row)
         ci.extend(intervals(group, daily, draws))
@@ -193,5 +197,9 @@ def analyze():
     export("tables/volatility_summary", volatility)
     export("supplementary/block_intervals", ci)
     export("supplementary/leave_one_out", omitted)
-    regional_analysis(panel_data, manifest, scores, draws, export)
+    partitions = partition(panel_data, scores)
+    gains, masks, _, _ = partitions
+    roots = {s: scores[s][4] for s in CORE}
+    magnitude_analysis(panel_data, membership, gains, masks, roots, draws, export)
+    regional_analysis(membership, scores, draws, export, partitions)
     return training, models

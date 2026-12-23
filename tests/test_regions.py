@@ -153,7 +153,7 @@ class RegionChecks(unittest.TestCase):
     def test_figures_exist_and_are_readable(self):
         from PIL import Image
         folder = study.ROOT/"figures/main"
-        self.assertEqual(len(list(folder.glob("*.pdf"))), 5)
+        self.assertEqual(len(list(folder.glob("*.pdf"))), 6)
         for pdf in folder.glob("*.pdf"):
             self.assertTrue(pdf.read_bytes().startswith(b"%PDF"))
             with Image.open(pdf.with_suffix(".png")) as image:

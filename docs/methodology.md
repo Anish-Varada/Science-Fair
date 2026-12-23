@@ -11,15 +11,31 @@ The [frozen inputs](../data/README.md) supply 1,751 common trading dates per sto
 | Training | January 3, 2020 – July 30, 2025 | 1,400 | Parameters, extreme cutoffs and volatility groups |
 | Testing | July 31, 2025 – December 18, 2026 | 350 | Fixed-model evaluation |
 
-The training sample standard deviation (divisor 1,399) determines volatility tertiles. The daily cut points are 1.780975% and 2.127454%, with equality assigned to the lower group. Each group contains 11 companies. Figure 1 uses the median training standard deviation within each group. Figure 4 uses the median held-out mean gain, rank 17 of 33, for illustration only. These choices never enter fitting.
+The training sample standard deviation (divisor 1,399) determines volatility tertiles. The daily cut points are 1.780975% and 2.127454%, with equality assigned to the lower group. Each group contains 11 companies. Figure 1 uses the median training standard deviation within each group. Figure 5 uses the median held-out mean gain, rank 17 of 33, for illustration only. These choices never enter fitting.
 
 ## Fixed parameters and scores
 
 The [frozen fits](../data/fits.csv) are the full-precision training estimates recorded at commit `bab5f2a`. The original GBM likelihood uses divisor 1,400. Merton’s five parameters maximize the numerical mixture log likelihood over the original candidate fits. The [archived searches](../results/supplementary/optimization.csv) include eight free-rate starts per asset, plus fixed-rate diagnostics. Each run of `python reproduce.py` checks the estimates against training moments and the best converged free or zero-rate training likelihood. No parameter is reoptimized.
 
-Daily log gains use natural logarithms of densities in decimal return units. A common change of units cancels in their difference. For each stock define $u_q$ by linear interpolation of the training absolute returns at $q=0.90,0.95,0.99$. Strict exceedances count as events. Equality stays ordinary. The main size partition uses $q=0.90$. The [calibration table](../results/tables/extreme_calibration.csv) contains probability errors and the separate Bernoulli and conditional score terms for all three cutoffs.
+Daily log gains use natural logarithms of densities in decimal return units. A common change of units cancels in their difference. For each stock define $u_q$ by linear interpolation of the training absolute returns at $q=0.90,0.95,0.99$. Strict exceedances count as events. Equality stays ordinary. The [calibration table](../results/tables/extreme_calibration.csv) contains probability errors and the separate Bernoulli and conditional score terms for all three cutoffs.
 
-## Finding every sign region in the search window
+## Return size comes from the training data
+
+The primary presentation uses three bands. Their boundaries are **study definitions**. We developed this breakdown and the decile analysis after examining the earlier scores. The specific cutoff values come only from the 1,400 training returns. The analysis reuses the original test sample and is exploratory.
+
+For each company, take the absolute daily log returns in training. Compute nine empirical quantiles $u_q$ at multiples of 0.10 from 0.10 to 0.90. Interpolate adjacent order statistics at zero-based position $1399q$. Assign a test observation to decile $1+\sum_q \mathbf{1}\{|r|>u_q\}$. Equality stays in the lower band. The first and last bins extend to zero and infinity, respectively. Test counts can differ across bins.
+
+| Size | Absolute log return | Deciles |
+|---|---|---|
+| Small | At or below the training median | 1–5 |
+| Intermediate | Above the median through the 90th percentile | 6–9 |
+| Large | Above the 90th percentile | 10 |
+
+We chose the median to separate the lower half of historical magnitudes and retained the original upper decile for comparability. The [sensitivity table](../results/supplementary/magnitude_sensitivity.csv) moves only the lower cutoff to the 40th or 60th percentile. The original ordinary group combines small and intermediate observations. Its extreme group equals the large band.
+
+The [implementation](../src/magnitude.py) reports [bands](../results/tables/magnitude.csv) and [deciles](../results/tables/deciles.csv) for each stock, sector, volatility group and the full sample. A win means a strictly positive stock sum in that band. Zero and empty sums count for neither model. The `daily` column divides by all group stock-days, while `within` divides by the band count. [Influence checks](../results/supplementary/magnitude_influence.csv) omit one stock at a time and measure the ten largest absolute scores as a fraction of the band’s total absolute score. The `without_small` row keeps the original denominator.
+
+## How the fitted curves explain the size results
 
 [Implementation](../src/decomposition.py) · [Roots in percentage points](../results/tables/likelihood_contributions.csv) · [Derivation](mathematics.md)
 
@@ -34,7 +50,9 @@ These are floating-point checks of the numerical mixture within the stated windo
 
 ## Partitions and denominators
 
-For $c_1<c_2<c_3<c_4$, the center spans $[c_2,c_3)$, the intermediate region spans $[c_1,c_2)$ and $[c_3,c_4)$, and the far tails contain the remainder. Exact boundaries go to the right and retain their near-zero scores. No test observation equaled a root.
+For $c_1<c_2<c_3<c_4$, the center spans $[c_2,c_3)$, the two shoulders span $[c_1,c_2)$ and $[c_3,c_4)$, and the far tails contain the remainder. Exact boundaries go to the right and retain their near-zero scores. No test observation equaled a root.
+
+The [training cutoffs](../results/supplementary/training_deciles.csv) and crossing locations let us check whether a whole band favors one model before counting test cases. The [nine joint cells](../results/tables/magnitude_regions.csv) then show the actual counts and gains. In the tables, `band=intermediate` describes a percentile range. The original label `region=intermediate` describes the two shoulders between density crossings. These columns have different definitions.
 
 - [Regions](../results/tables/regions.csv) and [joint cells](../results/tables/cross_tab.csv) report counts, percent of all observations, summed gain, contribution per overall stock-day and mean within the cell. Empty conditional means are blank. Every row and column margin is reconciled to the original stock scores.
 - [Stock](../results/tables/region_stocks.csv) and [group](../results/tables/region_groups.csv) summaries use sums. The center and offset shares divide by combined center and far-tail gain. Gross sums at or below $10^{-10}$ yield blank ratios. Stock means omit undefined shares. Exclusions subtract region totals without changing parameters or rescaling.
@@ -44,6 +62,8 @@ For $c_1<c_2<c_3<c_4$, the center spans $[c_2,c_3)$, the intermediate region spa
 ## Uncertainty
 
 The [bootstrap](../src/validation.py) averages contributions across stocks by date, then samples overlapping contiguous date blocks with replacement. All stocks and regions use the same draws. Blocks never wrap. Concatenation stops at 350 dates, trimming the last block. NumPy uses the seed sequence `[20261221, 350, block_length]` for 2,000 replicates per length. Five days is primary, with ten and twenty for sensitivity.
+
+[Magnitude intervals](../results/supplementary/magnitude_intervals.csv) resample the same dates for all ten deciles and all three bands. They estimate contributions per overall stock-day, including zeros outside a band. The small minus large difference and the sum excluding small moves are computed on the same resampled dates. Interval endpoints are pointwise and do not account for exploratory selection of the bands.
 
 For each replicate, compute regional differences and the pooled center fraction before taking 2.5th and 97.5th percentiles. [Regional intervals](../results/supplementary/region_intervals.csv) and [original intervals](../results/supplementary/block_intervals.csv) preserve common shocks and some short-run dependence. They condition on the selected stocks, trained parameters and cutoffs. They assume representative date blocks and have no simultaneous coverage adjustment.
 

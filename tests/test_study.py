@@ -169,21 +169,22 @@ class StudyChecks(unittest.TestCase):
         with patch.object(figures, "finish") as finish:
             training = {s: x[:1400] for s, x in self.panel.items()}
             figures.render(r.ROOT/"figures/main", training, r.fitted(training))
-        self.assertEqual(finish.call_count, 5)
-        training_fig, performance, parts, region, calibration = [call.args[0] for call in finish.call_args_list]
+        self.assertEqual(finish.call_count, 6)
+        training_fig, performance, parts, deciles, region, calibration = [call.args[0] for call in finish.call_args_list]
         try:
-            for fig, names, keys in ((performance, list(r.CORE), ["total"]),
-                                     (parts, r.GROUPS, ["ordinary", "extreme"])):
-                ax = fig.axes[0]
-                markers = [line for line in ax.lines if len(line.get_xdata()) == 1]
-                ci = {a["group"]: a for a in table("supplementary/block_intervals")
-                      if a["block_days"] == "5"}
-                expected = [(ci[s], key) for s in names for key in keys]
-                self.assertEqual(len(markers), len(expected))
-                for i, (row, key) in enumerate(expected):
-                    self.assertAlmostEqual(markers[i].get_xdata()[0], float(row[key]), places=12)
-                    segment = ax.collections[2*i].get_segments()[0]
-                    assert_allclose(segment[:, 0], values(row, key+"_lo", key+"_hi"))
+            ax = performance.axes[0]
+            markers = [line for line in ax.lines if len(line.get_xdata()) == 1]
+            ci = {a["group"]: a for a in table("supplementary/block_intervals")
+                  if a["block_days"] == "5"}
+            self.assertEqual(len(markers), len(r.CORE))
+            for i, stock in enumerate(r.CORE):
+                self.assertAlmostEqual(markers[i].get_xdata()[0], float(ci[stock]["total"]), places=12)
+                segment = ax.collections[2*i].get_segments()[0]
+                assert_allclose(segment[:, 0], values(ci[stock], "total_lo", "total_hi"))
+            for fig, name, length in [(parts, "magnitude", "get_width"), (deciles, "deciles", "get_height")]:
+                rows = [a for a in table(name) if a["group"] == "All"]
+                bars = fig.axes[0].patches
+                assert_allclose([getattr(bar, length)() for bar in bars], [float(a["daily"]) for a in rows])
             self.assertIn("TSLA", region.texts[1].get_text())
             expected = [float(row["estimate"]) for row in table("supplementary/region_intervals")
                         if row["group"] == "All" and row["block_days"] == "5"
@@ -194,5 +195,5 @@ class StudyChecks(unittest.TestCase):
                           for model in ("gbm", "merton")]
                 assert_allclose([bar.get_width() for bar in ax.patches], errors)
         finally:
-            for fig in (training_fig, performance, parts, region, calibration):
+            for fig in (training_fig, performance, parts, deciles, region, calibration):
                 figures.plt.close(fig)

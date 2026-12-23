@@ -1,4 +1,4 @@
-"""Five paper figures. Units on density axes are per percentage point."""
+"""Six paper figures. Units on density axes are per percentage point."""
 
 import matplotlib
 matplotlib.use("Agg")
@@ -97,33 +97,71 @@ def sector_figure(folder, core, ci):
            "Lines show 95% moving-block intervals over 350 test days. Each block spans five trading days.")
 
 
-def contribution_figure(folder, groups, ci):
-    fig = plt.figure(figsize=(8.2, 4.95))
-    fig.text(.05, .90, "Ordinary and extreme contributions by training volatility", fontsize=15)
-    fig.text(.05, .822, "Mean daily log-score gain across 11 stocks per group", color=GRAY)
-    ax = fig.add_axes([.21, .245, .72, .482])
+def magnitude_figure(folder, bands, bounds):
+    """Separate the size of a typical score from the contribution across all dates."""
+    fig = plt.figure(figsize=(8.2, 5.05))
+    fig.text(.05, .9, "Likelihood contributions by return magnitude", fontsize=15)
+    fig.text(.05, .825, "Each stock’s training median and 90th percentile define the three size bands.",
+             color=GRAY)
+    ax = fig.add_axes([.266, .255, .444, .43])
     forest(ax)
-    ax.set(xlim=(-.081, .128), ylim=(-.53, 2.55), xticks=np.arange(-4, 7)*.02)
-    ax.set_xlabel("Contribution to Merton’s mean daily advantage", labelpad=7)
-    for i, name in enumerate(groups):
-        y = 2-i
-        ax.text(-.048, y, name, va="center", ha="right", transform=ax.get_yaxis_transform(), fontsize=11.5)
-        for offset, key, color, marker in [(.158, "ordinary", TEAL, "o"), (-.158, "extreme", INK, "D")]:
-            interval(ax, y+offset, ci[name], key, color, marker)
-            v = float(ci[name][key])
-            edge = float(ci[name][key+("_hi" if v >= 0 else "_lo")])
-            ax.annotate(f"{v:+.3f}".replace("-", "−"), (edge, y+offset),
-                        va="center", ha="left" if v >= 0 else "right", fontsize=10, color=color,
-                        xytext=(6 if v >= 0 else -6, 0), textcoords="offset points",
-                        bbox=dict(fc="white", ec="none", pad=.45))
-            if i == 0:
-                ax.plot([], [], marker, color=color, label=key.capitalize(), ms=5)
-    fig.legend(loc="center right", bbox_to_anchor=(.958,.831), ncol=2, handlelength=.8,
-               columnspacing=1.2)
-    fig.text(.142, .085, "Both sums use all 350 days. Extremes exceed the 90th percentile of |r| in training.",
+    ax.set(xlim=(-.066, .158), ylim=(-.5, 2.5), xticks=[-.05, 0, .05, .1, .15])
+    ax.set_xlabel("Log-score gain per stock-day", labelpad=8)
+    for x, header, align in [(.05, "Size band", "left"), (.266, "Merton minus GBM", "left"),
+                             (.826, "Stock-days", "right"), (.95, "Wins", "right")]:
+        fig.text(x, .725, header, ha=align, weight="bold", fontsize=10)
+    for j, (name, cutoff) in enumerate(zip(("small", "intermediate", "large"),
+                                          ("Up to the 50th", "50th to 90th", "Above the 90th"))):
+        y = 2-j
+        pos = .255 + .43*(y+.5)/3
+        row, ci = bands[name], bounds[name]
+        val, lo, hi = [float(ci[k]) for k in ("daily", "low", "high")]
+        color = RUST if val > 0 else BLUE
+        fig.text(.05, pos+.011, name.capitalize(), va="center", fontsize=11.5)
+        fig.text(.05, pos-.036, cutoff+" percentile", va="center", fontsize=9, color=GRAY)
+        fig.text(.826, pos, f"{int(row['count']):,}", ha="right", va="center")
+        fig.text(.95, pos, f"{row['merton_wins']} / 33", ha="right", va="center")
+        ax.barh(y, val, height=.32, color=color, alpha=.2)
+        ax.errorbar(val, y, xerr=[[val-lo], [hi-val]], color=color, fmt="o", ms=5, capsize=3)
+        ax.text(lo-.007 if val > 0 else max(0, hi)+.007, y,
+                f"{val:+.4f}".replace("-", "−"), color=color, va="center",
+                ha="right" if val > 0 else "left", fontsize=10.5)
+    fig.text(.142, .087, "Each sum is divided by all 11,550 stock-days. Wins count stocks with positive sums.",
              fontsize=10)
-    finish(fig, folder, "03_volatility_contributions",
-           "Lines show 95% intervals from five-day blocks resampled on the same dates across stocks.")
+    finish(fig, folder, "03_magnitude",
+           "Intervals use synchronized five-day blocks (95%). The large-move interval includes zero.")
+
+
+def decile_figure(folder, bins, bounds):
+    """Display all deciles on one signed axis with synchronized pointwise intervals."""
+    fig = plt.figure(figsize=(8.2, 5.55))
+    fig.text(.05, .91, "How the likelihood gain changes with move size", fontsize=15)
+    fig.text(.05, .842, "Merton minus GBM across 11,550 test observations, grouped by training percentiles.", color=GRAY)
+    ax = fig.add_axes([.135, .298, .826, .446])
+    ax.set_xlim(-.5, 9.5)
+    ax.set_ylim(-.054, .036)
+    ax.set_yticks(np.arange(-.05, .04, .01))
+    ax.set_ylabel("Log-score gain per stock-day")
+    ax.grid(axis="y", color=GRID, lw=.48)
+    ax.spines["bottom"].set_visible(False)
+    ax.axhline(0, color=INK, lw=.9)
+    ax.set_xticks(np.arange(10), [f"{j*10}–{(j+1)*10}" for j in range(10)], fontsize=9.5)
+    ax.tick_params(axis="x", length=0, pad=5)
+    for x in (4.5, 8.5):
+        ax.axvline(x, color=GRAY, lw=.65, ls=":")
+    for x, title in [(2, "Small"), (6.5, "Intermediate"), (9, "Large")]:
+        ax.text(x, 1.054, title, ha="center", transform=ax.get_xaxis_transform(), weight="bold")
+    fig.text(.112, .191, "Wins", color=GRAY, ha="right", va="center", fontsize=10)
+    for j, (band, row) in enumerate(bins.items()):
+        ci = bounds[band]
+        val, lo, hi = [float(ci[k]) for k in ("daily", "low", "high")]
+        color = RUST if val > 0 else BLUE
+        ax.bar(j, val, width=.66, color=color, alpha=.88)
+        ax.errorbar(j, val, yerr=[[val-lo], [hi-val]], fmt="none", color=INK, lw=1.15, capsize=3)
+        fig.text(.135+.826*(j+.5)/10, .191, row["merton_wins"], ha="center", va="center", fontsize=10)
+    fig.text(.548, .122, "Training percentile of absolute daily log return", ha="center")
+    finish(fig, folder, "04_deciles",
+           "Wins count stocks favoring Merton out of 33. Whiskers show pointwise 95% block intervals.")
 
 
 def calibration_figure(folder, groups):
@@ -150,7 +188,7 @@ def calibration_figure(folder, groups):
     fig.legend(*axes[0].get_legend_handles_labels(), ncol=2, loc="center right",
                bbox_to_anchor=(.954,.826), handlelength=1.35, columnspacing=1.1)
     fig.text(.56, .147, "Absolute error (percentage points)", ha="center")
-    finish(fig, folder, "05_extreme_calibration",
+    finish(fig, folder, "06_extreme_calibration",
            "Shorter bars indicate closer forecasts. Each panel starts at zero and uses its own scale.")
 
 
@@ -181,14 +219,14 @@ def region_figure(folder, core, models, parts, estimates):
     g, t, *_ = models[s]
     roots = np.array([float(x) for x in parts[s]["roots_pct"].split(" | ")])
     fig = plt.figure(figsize=(8.2, 7.65))
-    fig.text(.05, .936, "Where the likelihood gain comes from", fontsize=16)
+    fig.text(.05, .936, "How the fitted curves divide the return axis", fontsize=16)
     fig.text(.05, .887, f"(a)   Fitted densities for {s}, the stock with the median test gain", fontsize=12)
     ax = fig.add_axes([.12, .523, .83, .282])
     x = np.linspace(-16, 16, 2401)
     y = np.exp(merton.logpdf(x/100, t))/100
     edges = np.r_[-16, roots, 16]
     for l, r, name, color in zip(edges[:-1], edges[1:],
-                                 ("Far tail", "Intermediate", "Center", "Intermediate", "Far tail"),
+                                 ("Far tail", "Shoulder", "Center", "Shoulder", "Far tail"),
                                  (RUST, BLUE, TEAL, BLUE, RUST)):
         ax.axvspan(l, r, color=color, alpha=.067, lw=0)
         ax.text((l+r)/2, 1.042, name, ha="center", color=color,
@@ -209,7 +247,7 @@ def region_figure(folder, core, models, parts, estimates):
     ax.axhline(.5, lw=.7, color=GRID)
     for j, (key, label, color) in enumerate(zip(
             ("central", "intermediate", "tails", "net"),
-            ("Center", "Intermediate", "Far tails", "Total"), (TEAL, BLUE, RUST, INK))):
+            ("Center", "Shoulders", "Far tails", "Total"), (TEAL, BLUE, RUST, INK))):
         row = estimates[key]
         val, lo, hi = (float(row[k]) for k in ("estimate", "low", "high"))
         pos = 3-j
@@ -219,7 +257,7 @@ def region_figure(folder, core, models, parts, estimates):
         ax.errorbar(val, pos, xerr=[[val-lo], [hi-val]], color=color, marker="o" if pos else "D",
                     ms=5, capsize=3, lw=1.25)
         ax.text(hi+.008, pos, f"{val:+.4f}".replace("-", "−"), va="center", color=color, fontsize=10)
-    finish(fig, folder, "04_density_regions",
+    finish(fig, folder, "05_density_regions",
            "Dots on the curves mark equal density. Intervals use synchronized five-day blocks (95%).")
 
 
@@ -235,6 +273,10 @@ def render(folder, training, models):
                  if r["block_days"] == "5" and r["group"] == "All"}
     training_figure(folder, core, training, models)
     sector_figure(folder, core, ci)
-    contribution_figure(folder, groups, ci)
+    bounds = {r["band"]: r for r in read("supplementary/magnitude_intervals") if r["block_days"] == "5"}
+    bands = {r["band"]: r for r in read("tables/magnitude") if r["group"] == "All"}
+    bins = {r["band"]: r for r in read("tables/deciles") if r["group"] == "All"}
+    magnitude_figure(folder, bands, bounds)
+    decile_figure(folder, bins, bounds)
     region_figure(folder, [r["stock"] for r in core], models, parts, estimates)
     calibration_figure(folder, groups)
