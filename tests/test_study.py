@@ -179,21 +179,21 @@ class StudyChecks(unittest.TestCase):
             self.assertEqual(len(markers), len(r.CORE))
             for i, stock in enumerate(r.CORE):
                 self.assertAlmostEqual(markers[i].get_xdata()[0], float(ci[stock]["total"]), places=12)
-                segment = ax.collections[2*i].get_segments()[0]
+                segment = ax.collections[i].get_segments()[0]
                 assert_allclose(segment[:, 0], values(ci[stock], "total_lo", "total_hi"))
-            for fig, name, length in [(parts, "magnitude", "get_width"), (deciles, "deciles", "get_height")]:
+            for fig, name, length in [(parts, "magnitude", "get_height"), (deciles, "deciles", "get_height")]:
                 rows = [a for a in table(name) if a["group"] == "All"]
                 bars = fig.axes[0].patches
                 assert_allclose([getattr(bar, length)() for bar in bars], [float(a["daily"]) for a in rows])
-            self.assertIn("TSLA", region.texts[1].get_text())
+            self.assertIn("TSLA", region.axes[0].get_title())
             expected = [float(row["estimate"]) for row in table("supplementary/region_intervals")
                         if row["group"] == "All" and row["block_days"] == "5"
                         and row["metric"] in ("central", "intermediate", "tails", "net")]
-            assert_allclose([b.get_width() for b in region.axes[1].patches], expected)
+            assert_allclose([b.get_height() for b in region.axes[1].patches], expected)
             for ax, q in zip(calibration.axes, (90, 95, 99), strict=True):
-                errors = [float(row[f"{model}_mae{q}_pp"]) for row in table("volatility_summary")
-                          for model in ("gbm", "merton")]
-                assert_allclose([bar.get_width() for bar in ax.patches], errors)
+                errors = [float(row[f"{model}_mae{q}_pp"]) for model in ("gbm", "merton")
+                          for row in table("volatility_summary")]
+                assert_allclose([bar.get_height() for bar in ax.patches], errors)
         finally:
             for fig in (training_fig, performance, parts, deciles, region, calibration):
                 figures.plt.close(fig)

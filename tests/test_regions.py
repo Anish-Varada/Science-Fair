@@ -82,8 +82,8 @@ class RegionChecks(unittest.TestCase):
         assert_allclose(regions.advantage(roots, (0, 1), (0, 1, 0, 0, 1)), 0, atol=1e-12)
 
     def test_each_joint_cell_and_both_margins(self):
-        joint = {(a["group"], a["region"], a["category"]): a
-                 for a in study.read("tables/cross_tab")}
+        joint = {(a["group"], a["region"], a["band"]): a
+                 for a in study.read("tables/magnitude_regions")}
         rows = {(a["group"], a["region"]): a for a in study.read("tables/regions")}
         for j, s in enumerate(CORE):
             x = self.panel[s]
@@ -92,7 +92,14 @@ class RegionChecks(unittest.TestCase):
             self.assertEqual(np.count_nonzero(d), 350)
             for k, region in enumerate(regions.REGIONS):
                 for flag, category in enumerate(("ordinary", "extreme", None)):
-                    row = joint[s, region, category] if category else rows[s, region]
+                    if category:
+                        bands = ["large"] if flag else ["small", "intermediate"]
+                        cells = [joint[s, region, band] for band in bands]
+                        row = {k: sum(float(cell[k]) for cell in cells)
+                               for k in ("count", "pct", "gain", "daily")}
+                        row["within"] = row["gain"]/row["count"] if row["count"] else ""
+                    else:
+                        row = rows[s, region]
                     values = d[:, k] if category is None else d[hit == flag, k]
                     n = np.count_nonzero(values)
                     self.assertEqual(int(row["count"]), n)
@@ -105,7 +112,7 @@ class RegionChecks(unittest.TestCase):
             for flag, key in enumerate(("ordinary_sum", "extreme_sum")):
                 self.assertAlmostEqual(d[hit == flag].sum(), float(self.parts[s][key]), places=10)
         assert_array_equal(np.count_nonzero(self.daily, axis=(0, 1)), [7754, 3625, 171])
-        self.assertEqual(int(joint["All", "intermediate", "extreme"]["count"]), 887)
+        self.assertEqual(int(joint["All", "intermediate", "large"]["count"]), 887)
 
     def test_aggregate_and_synchronized_intervals(self):
         c, i, t = self.daily.sum(axis=1).T

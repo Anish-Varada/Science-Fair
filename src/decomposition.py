@@ -7,7 +7,7 @@ from scipy.special import logsumexp
 from scipy.stats import norm
 
 from . import merton
-from .data import CORE, split_returns
+from .data import CORE
 from .validation import REPS, SEED
 
 REGIONS = ("central", "intermediate", "tails")
@@ -147,29 +147,27 @@ def influence_summary(daily, names):
 def partition(panel, scores):
     """Return aligned stock-by-date arrays and one mask per density region."""
     names = list(CORE)
-    masks, events, gains = [], [], []
+    masks, gains = [], []
     for s in names:
         _, parts, _, daily, roots = scores[s]
-        _, test, u = split_returns(panel[s])
         if parts["regions_left_to_right"] != "MGMGM":
             raise ValueError(f"Unexpected signs for {s}: {parts}")
-        codes = classify(test, roots, daily[:, 0])
+        codes = classify(panel[s][1400:], roots, daily[:, 0])
         masks.append(codes[:, None] == np.arange(3))
-        events.append(abs(test) > u[0])
         gains.append(daily[:, 0])
-    d, mask, extreme = np.array(gains), np.array(masks), np.array(events)
+    d, mask = np.array(gains), np.array(masks)
     daily = d[:, :, None]*mask
     assert_array_equal(mask.sum(axis=2), np.ones_like(d))
     assert_allclose(daily.sum(axis=2), d, rtol=0, atol=1e-12)
-    return d, mask, extreme, daily
+    return d, mask, daily
 
 
 def regional_analysis(membership, scores, draws, export, partitions):
-    """Cross the sign regions with the frozen training cutoff and audit both margins."""
+    """Summarize the fitted density regions by stock and group."""
     names = list(CORE)
-    d, mask, extreme, daily = partitions
+    d, mask, daily = partitions
     totals = daily.sum(axis=1)
-    stocks, regions, cells, groups, ci = [], [], [], [], []
+    stocks, regions, groups, ci = [], [], [], []
     for j, s in enumerate(names):
         stocks.append(contributions(s, totals[j]))
         assert_allclose(totals[j].sum(), scores[s][0]["total_gain"], atol=1e-10, rtol=0)
@@ -179,14 +177,6 @@ def regional_analysis(membership, scores, draws, export, partitions):
         for k, region in enumerate(REGIONS):
             selection = mask[ix, :, k]
             regions.append(dict(group=key, region=region, **metrics(selection, d[ix])))
-            for flag, category in enumerate(("ordinary", "extreme")):
-                cell = selection & (extreme[ix] == flag)
-                cells.append(dict(group=key, region=region, category=category, **metrics(cell, d[ix])))
-            assert_allclose(sum(r["gain"] for r in cells[-2:]), regions[-1]["gain"], atol=1e-10, rtol=0)
-        for category in ("ordinary", "extreme"):
-            observed = sum(r["gain"] for r in cells[-6:] if r["category"] == category)
-            baseline = sum(scores[s][1][category+"_sum"] for s in members)
-            assert_allclose(observed, baseline, atol=1e-10, rtol=0)
         if key not in membership:
             continue
         c, i, t = totals[ix].T
@@ -199,7 +189,7 @@ def regional_analysis(membership, scores, draws, export, partitions):
 
     influence = influence_summary(daily, names)
     omitted = [contributions(s, totals.sum(axis=0)-totals[j]) for j, s in enumerate(names)]
-    for name, rows in [("tables/regions", regions), ("tables/cross_tab", cells),
+    for name, rows in [("tables/regions", regions),
                        ("tables/region_groups", groups), ("tables/region_stocks", stocks),
                        ("supplementary/region_intervals", ci), ("supplementary/influence", influence),
                        ("supplementary/region_omissions", omitted)]:

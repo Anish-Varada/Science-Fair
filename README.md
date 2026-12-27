@@ -21,11 +21,12 @@ We used 1,400 daily log returns per stock to estimate the models and define size
 
 The overall 95% block interval was +0.0583 to +0.1002. The large-move interval included zero. The [deciles](results/tables/deciles.csv) show that Merton’s largest average loss occurred in the 80th–90th percentile band.
 
-### Why the curves matter
+## Research roadmap
 
-Merton can assign some variability to jumps and fit a narrower Brownian component. For all 33 stocks, the entire small band fell inside the [fitted central region](figures/main/05_density_regions.pdf) where Merton assigned higher density. That explains the direction of the small-move scores. The test data tell us how often those moves occurred and whether their gains outweighed losses elsewhere.
-
-Overall fit and event frequency are different objectives. Merton came closer to the observed frequency for 28, 16 and eight stocks at the 90th, 95th and 99th cutoffs. A model used for monitoring needs a separate check at the relevant threshold.
+1. **Measure the gain.** Fit both models on training data. For each test return $r$, calculate $d(r)=\log(f_M(r)/f_G(r))$. A taller Merton curve gives a positive score. Sum these differences by historical return size. The table above shows how small moves outweighed losses elsewhere. [Experiment](docs/methodology.md) · [Results](docs/findings.md)
+2. **Ask why the curve is taller.** The numerical results motivate a mathematical question. Can a mixture of bell curves have a higher peak than a single bell curve with the same total variance? In the symmetric, equal-variance case, Jensen’s inequality proves that it does. Convexity of the density ratio as a function of $r^2$ then gives exactly four crossings. [Proof](docs/mathematics.md)
+3. **Check the fitted curves.** The actual fits allow unequal variances and asymmetric jumps. We found four crossings numerically for every stock in the examined range. At each crossing $d(r)=0$. For all 33 stocks, the two inner crossings enclosed the entire small-move band. This explains the positive signs. The test observations determine the size of the gain. [Crossings](figures/main/05_density_regions.pdf) · [Cutoff comparison](results/supplementary/training_deciles.csv)
+4. **Check event frequencies separately.** A threshold probability uses the area beyond a cutoff. Merton came closer to the observed frequency for 28, 16 and eight stocks at the 90th, 95th and 99th cutoffs. [Calibration](figures/main/06_extreme_calibration.pdf)
 
 The three-band and decile analyses are **exploratory**. They were developed after examining earlier results on this same test period. The companies were deliberately selected, share trading dates and have few observations at the highest cutoffs.
 

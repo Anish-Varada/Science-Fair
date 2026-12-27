@@ -54,7 +54,7 @@ $$
 
 At fixed total variance, a positive jump contribution requires a smaller Brownian variance. In the empirical fits total variances could differ. Simply adding centered jumps to an unchanged Gaussian would lower its peak.
 
-## A sufficient mechanism for a higher peak
+## Proof under symmetry and equal total variance
 
 Assume **a common zero center, zero jump mean, equal total variances** and positive $\lambda,\sigma,\tau$. Then $V=\sigma^2+K\tau^2$ has $E[V]=s_G^2$. At zero each normal component has height $1/\sqrt{2\pi V}$. Since $h(v)=v^{-1/2}$ has $h''(v)=3/(4v^{5/2})>0$ and $V$ is nonconstant, strict Jensen gives
 
@@ -65,7 +65,7 @@ $$
 
 Continuity extends this inequality to a neighborhood of zero. The comparison accounts for every component’s probability weight.
 
-## Why four crossings occur under these assumptions
+### Why four crossings occur under these assumptions
 
 Set $x=r^2$. The density ratio becomes
 
@@ -80,7 +80,9 @@ $$
 
 Each solution gives two returns $\pm\sqrt{x}$. This proves exactly four crossings **in this symmetric case**. With nonzero jump means or unmatched variances the argument no longer establishes the result. The [numerical search](methodology.md) checks the actual fits independently.
 
-## From curve heights to sample gains
+## Applying the result to the fitted curves
+
+The proof predicts a shape under specific assumptions. For the fitted models, we locate the crossings numerically and compare them with the training percentiles. The link to the experiment is the log density ratio. At a crossing it equals zero. On either side its sign tells us which curve is higher.
 
 For an observation $r_t$, define $d_t=\log f_M(r_t)-\log f_G(r_t)$. A curve twice as high earns $\log 2$ more. For each region $A$ with count $n_A>0$,
 

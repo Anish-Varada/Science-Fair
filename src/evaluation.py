@@ -198,7 +198,7 @@ def analyze():
     export("supplementary/block_intervals", ci)
     export("supplementary/leave_one_out", omitted)
     partitions = partition(panel_data, scores)
-    gains, masks, _, _ = partitions
+    gains, masks, _ = partitions
     roots = {s: scores[s][4] for s in CORE}
     magnitude_analysis(panel_data, membership, gains, masks, roots, draws, export)
     regional_analysis(membership, scores, draws, export, partitions)

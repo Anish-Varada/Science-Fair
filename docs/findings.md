@@ -29,21 +29,25 @@ The within-band mean measures the score on a typical observation in that band. T
 
 The advantage extended past the median. In the 50th–60th band, Merton led for all 33 companies, then for 23 in the 60th–70th band. GBM led for all 33 in both the 70th–80th and 80th–90th bands. The largest aggregate loss came in the **80th–90th band** (−0.0445 per stock-day). In the top decile, a few very large gains reduced the net loss. Its interval includes zero.
 
-Moving the small cutoff to the 40th or 60th percentile left 33 positive small-band sums. Intermediate wins changed to four and one, respectively. With five-, ten- and twenty-day blocks, the small interval stayed positive, the intermediate interval stayed negative and the large interval spanned zero. The intervals are pointwise. The ten comparisons use the same companies and dates.
+Moving the small cutoff to the 40th or 60th percentile left 33 positive small-band sums. Intermediate wins changed to four and one, respectively. With five-, ten- and twenty-day blocks, the small interval stayed positive, the intermediate interval stayed negative and the large interval spanned zero. The intervals in Figures 3–5 are pointwise 95% intervals from synchronized five-day blocks. The ten comparisons use the same companies and dates.
 
 Omitting each stock in turn left the small contribution between +0.1268 and +0.1314. The ten largest absolute scores in the band accounted for 0.32% of its total absolute score, compared with 18.8% for large moves. The small contribution was positive across all three training volatility groups. Only the higher-volatility group showed a positive large contribution.
 
 [Figure 4 · Deciles](../figures/main/04_deciles.pdf) · [Decile results](../results/tables/deciles.csv) · [Cutoff sensitivity](../results/supplementary/magnitude_sensitivity.csv) · [Influence](../results/supplementary/magnitude_influence.csv)
 
-## 3. Why can jumps change the shape?
+## 3. From the numerical result to a proof
+
+The test scores raise a question about the fitted curves. Why might a model that allows jumps assign more density to small moves? We can isolate the effect of mixing by holding total variance fixed and centering every component at zero.
 
 A single Gaussian spreads the effect of large training deviations across the whole curve. In a fitted mixture, jumps can account for some variance while the Brownian component stays narrow. Under equal total variance and common centered components, [Jensen’s inequality](mathematics.md) proves a higher central density and a convexity argument gives four crossings.
+
+## 4. Checking the proof’s prediction against the fits
 
 The actual fits allowed asymmetry and unequal variances. All 33 had a smaller Brownian standard deviation than GBM, higher density at zero and four numerical crossings within the search domain. The fitted curves favored Merton centrally and in the far tails, with GBM higher on the two shoulders in between. This fixes the signs. The test observations determine the **magnitudes**.
 
 [Figure 1 · Training distributions](../figures/main/01_training.pdf) · [Frozen estimates](../data/fits.csv)
 
-## 4. How do the density crossings explain the scores?
+### How the crossings explain the scores
 
 ![Fitted Tesla densities above the aggregate gain by region](../figures/main/05_density_regions.png)
 
@@ -76,7 +80,7 @@ The empirical question was whether enough small moves occurred to outweigh losse
 
 Combining the first two columns recovers the original ordinary contribution of +0.0891 per stock-day. The last column recovers the original 90th-percentile exceedance contribution of −0.0122.
 
-[Nine joint cells](../results/tables/magnitude_regions.csv) · [Cutoffs and crossings](../results/supplementary/training_deciles.csv) · [Original two-way split](../results/tables/cross_tab.csv)
+[Nine joint cells](../results/tables/magnitude_regions.csv) · [Cutoffs and crossings](../results/supplementary/training_deciles.csv)
 
 ### Which stocks and observations mattered?
 
