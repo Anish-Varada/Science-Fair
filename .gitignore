@@ -35,4 +35,16 @@ data/*.csv
 data/robustness/
 !data/fits.csv
 *.json
-results/**/*daily*.csv
+
+# Rebuilt locally by python reproduce.py. Keep the public figures and core tables.
+/figures/main/*.pdf
+/results/*/*.csv
+!/results/tables/model_performance.csv
+!/results/tables/magnitude.csv
+!/results/tables/magnitude_regions.csv
+!/results/tables/likelihood_contributions.csv
+!/results/tables/extreme_calibration.csv
+!/results/supplementary/optimization.csv
+!/results/supplementary/training_deciles.csv
+!/results/supplementary/region_intervals.csv
+!/results/supplementary/magnitude_intervals.csv

@@ -1,10 +1,11 @@
 # Where Merton gained likelihood
 
+
 ## 1. Does the jump model improve overall fit?
 
 Merton earned a higher held-out log score for **30 of 33 stocks**. All 11 sector means were positive. The equal-stock advantage was **0.0769 log units per day** with a synchronized five-day block 95% interval of 0.0583 to 0.1002. GBM led for HD, PG and JNJ. Their individual intervals included zero.
 
-[Figure 2 · Stock estimates and intervals](../figures/main/02_sector_likelihood.pdf) · [Scores](../results/tables/model_performance.csv) · [Sector results](../results/tables/sector_summary.csv)
+[Figure 2 · Stock estimates and intervals](../figures/main/02_sector_likelihood.png) · [Scores](../results/tables/model_performance.csv)
 
 ## 2. Which observations supplied the improvement?
 
@@ -21,7 +22,7 @@ The within-band mean measures the score on a typical observation in that band. T
 
 **Small moves supplied more than the entire net gain.** Removing just their scores left −611.24 log units, or −0.0529 per original stock-day (95% interval −0.0701 to −0.0312). Only five stocks still favored Merton. This calculation keeps every fitted parameter and the original denominator fixed.
 
-[Figure 3 · Size bands](../figures/main/03_magnitude.pdf) · [Stock and group results](../results/tables/magnitude.csv) · [Block intervals](../results/supplementary/magnitude_intervals.csv)
+[Figure 3 · Size bands](../figures/main/03_magnitude.png) · [Stock and group results](../results/tables/magnitude.csv) · [Block intervals](../results/supplementary/magnitude_intervals.csv)
 
 ### What the median split hides
 
@@ -33,7 +34,7 @@ Moving the small cutoff to the 40th or 60th percentile left 33 positive small-ba
 
 Omitting each stock in turn left the small contribution between +0.1268 and +0.1314. The ten largest absolute scores in the band accounted for 0.32% of its total absolute score, compared with 18.8% for large moves. The small contribution was positive across all three training volatility groups. Only the higher-volatility group showed a positive large contribution.
 
-[Figure 4 · Deciles](../figures/main/04_deciles.pdf) · [Decile results](../results/tables/deciles.csv) · [Cutoff sensitivity](../results/supplementary/magnitude_sensitivity.csv) · [Influence](../results/supplementary/magnitude_influence.csv)
+[Cutoff sensitivity and influence checks](methodology.md#return-size-comes-from-the-training-data)
 
 ## 3. From the numerical result to a proof
 
@@ -45,13 +46,13 @@ A single Gaussian spreads the effect of large training deviations across the who
 
 The actual fits allowed asymmetry and unequal variances. All 33 had a smaller Brownian standard deviation than GBM, higher density at zero and four numerical crossings within the search domain. The fitted curves favored Merton centrally and in the far tails, with GBM higher on the two shoulders in between. This fixes the signs. The test observations determine the **magnitudes**.
 
-[Figure 1 · Training distributions](../figures/main/01_training.pdf) · [Frozen estimates](../data/fits.csv)
+[Figure 1 · Training distributions](../figures/main/01_training.png) · [Frozen estimates](../data/fits.csv)
 
 ### How the crossings explain the scores
 
 ![Fitted Tesla densities above the aggregate gain by region](../figures/main/05_density_regions.png)
 
-[Figure 5 · Vector version](../figures/main/05_density_regions.pdf) · [Regional totals](../results/tables/regions.csv) · [Paired intervals](../results/supplementary/region_intervals.csv)
+[Paired intervals](../results/supplementary/region_intervals.csv)
 
 | Region | Stock-days | Share | Sum | Mean within region | Per stock-day | 95% interval per stock-day |
 |---|---:|---:|---:|---:|---:|---:|
@@ -96,7 +97,7 @@ The center exceeded the tails in ten of 11 sectors. Information Technology was t
 
 Ten stock-days supplied 42.4% of far-tail gains, compared with 0.28% for the ten largest central gains. Intel alone supplied 28.7% of far-tail gains. Five stocks had no far-tail observations. When each stock was omitted in turn, the pooled center share ranged from 74.7% to 81.2%. The center’s aggregate lead survived every omission.
 
-[Stocks](../results/tables/region_stocks.csv) · [Groups](../results/tables/region_groups.csv) · [Influence](../results/supplementary/influence.csv) · [Stock omissions](../results/supplementary/region_omissions.csv)
+[Regional calculations](methodology.md#partitions-and-denominators)
 
 ## 5. Does better fit mean better frequency estimates?
 
@@ -112,7 +113,7 @@ Errors are percentage points. At the 95th cutoff Merton had lower mean error des
 
 Intel illustrates the distinction. At the 90th cutoff Merton expected about 35 extremes and GBM about 57. There were 119. Merton lost 42.26 log units on occurrence but gained 142.18 within the two categories, for a net gain of 99.92.
 
-[Figure 6 · Frequency errors](../figures/main/06_extreme_calibration.pdf) · [Probabilities and event scores](../results/tables/extreme_calibration.csv) · [Group errors](../results/tables/volatility_summary.csv)
+[Figure 6 · Frequency errors](../figures/main/06_extreme_calibration.png) · [Probabilities and event scores](../results/tables/extreme_calibration.csv)
 
 ## 6. Impact and limits
 

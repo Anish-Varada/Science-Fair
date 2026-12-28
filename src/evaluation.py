@@ -155,6 +155,7 @@ def summarize(label, names, scores, balanced=False):
 def analyze():
     """Reconstruct the baseline, then analyze the 33 core companies."""
     (OUT/"tables").mkdir(parents=True, exist_ok=True)
+    (OUT/"supplementary").mkdir(parents=True, exist_ok=True)
     dates, panel_data, audit = panel()
     assert_array_equal(dates[[0, 1399, 1400, -1]].astype(str),
                        ["2020-01-03", "2025-07-30", "2025-07-31", "2026-12-18"])

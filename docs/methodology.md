@@ -2,7 +2,9 @@
 
 ## Sample and dates
 
-The [manifest](../results/tables/asset_manifest.csv) identifies three deliberately selected companies per GICS sector, 33 in all. The classification reference date is July 30, 2025. The selection was retrospective and may reflect survivorship bias. Separate stress and benchmark rows are retained for historical verification only. All regional calculations, rankings, figure selections, cutoffs between volatility groups and main averages use the 33 core stocks.
+Local table paths are relative to `results/` after running `python reproduce.py`.
+
+The local manifest (`tables/asset_manifest.csv`) identifies three deliberately selected companies per GICS sector, 33 in all. The classification reference date is July 30, 2025. The selection was retrospective and may reflect survivorship bias. Separate stress and benchmark rows are retained for historical verification only. All regional calculations, rankings, figure selections, cutoffs between volatility groups and main averages use the 33 core stocks.
 
 The [frozen inputs](../data/README.md) supply 1,751 common trading dates per stock. The loader checks file hashes, chronological alignment, positive prices, corporate actions and adjusted-close ratios. Consecutive adjusted closes give 1,750 daily log returns. There are no filled dates or rolling updates.
 
@@ -31,9 +33,9 @@ For each company, take the absolute daily log returns in training. Compute nine 
 | Intermediate | Above the median through the 90th percentile | 6–9 |
 | Large | Above the 90th percentile | 10 |
 
-We chose the median to separate the lower half of historical magnitudes and retained the original upper decile for comparability. The [sensitivity table](../results/supplementary/magnitude_sensitivity.csv) moves only the lower cutoff to the 40th or 60th percentile. The original ordinary group combines small and intermediate observations. Its extreme group equals the large band.
+We chose the median to separate the lower half of historical magnitudes and retained the original upper decile for comparability. The sensitivity table (local `supplementary/magnitude_sensitivity.csv`) moves only the lower cutoff to the 40th or 60th percentile. The original ordinary group combines small and intermediate observations. Its extreme group equals the large band.
 
-The [implementation](../src/magnitude.py) reports [bands](../results/tables/magnitude.csv) and [deciles](../results/tables/deciles.csv) for each stock, sector, volatility group and the full sample. A win means a strictly positive stock sum in that band. Zero and empty sums count for neither model. The `daily` column divides by all group stock-days, while `within` divides by the band count. [Influence checks](../results/supplementary/magnitude_influence.csv) omit one stock at a time and measure the ten largest absolute scores as a fraction of the band’s total absolute score. The `without_small` row keeps the original denominator.
+The [implementation](../src/magnitude.py) reports [bands](../results/tables/magnitude.csv) and deciles (local `tables/deciles.csv`) for each stock, sector, volatility group and the full sample. A win means a strictly positive stock sum in that band. Zero and empty sums count for neither model. The `daily` column divides by all group stock-days, while `within` divides by the band count. Influence checks (local `supplementary/magnitude_influence.csv`) omit one stock at a time and measure the ten largest absolute scores as a fraction of the band’s total absolute score. The `without_small` row keeps the original denominator.
 
 ## How the fitted curves explain the size results
 
@@ -54,10 +56,10 @@ For $c_1<c_2<c_3<c_4$, the center spans $[c_2,c_3)$, the two shoulders span $[c_
 
 The [training cutoffs](../results/supplementary/training_deciles.csv) and crossing locations let us check whether a whole band favors one model before counting test cases. The [nine joint cells](../results/tables/magnitude_regions.csv) then show the actual counts and gains. In the tables, `band=intermediate` describes a percentile range. The original label `region=intermediate` describes the two shoulders between density crossings. These columns have different definitions.
 
-- [Regions](../results/tables/regions.csv) and [joint cells](../results/tables/magnitude_regions.csv) report counts, percent of all observations, summed gain, contribution per overall stock-day and mean within the cell. Empty conditional means are blank. The tests reconstruct the original ordinary and extreme totals by combining the small and intermediate columns and retaining the large column.
-- [Stock](../results/tables/region_stocks.csv) and [group](../results/tables/region_groups.csv) summaries use sums. The center and offset shares divide by combined center and far-tail gain. Gross sums at or below $10^{-10}$ yield blank ratios. Stock means omit undefined shares. Exclusions subtract region totals without changing parameters or rescaling.
+- Regions (local `tables/regions.csv`) and [joint cells](../results/tables/magnitude_regions.csv) report counts, percent of all observations, summed gain, contribution per overall stock-day and mean within the cell. Empty conditional means are blank. The tests reconstruct the original ordinary and extreme totals by combining the small and intermediate columns and retaining the large column.
+- Stock (local `tables/region_stocks.csv`) and group (local `tables/region_groups.csv`) summaries use sums. The center and offset shares divide by combined center and far-tail gain. Gross sums at or below $10^{-10}$ yield blank ratios. Stock means omit undefined shares. Exclusions subtract region totals without changing parameters or rescaling.
 - With equal windows, dividing a group sum by $350$ times its number of stocks equals the mean of individual daily contributions. The balanced sector and stock means coincide in the full study. Pooled fractions and mean stock fractions generally differ.
-- [Influence](../results/supplementary/influence.csv) ranks absolute contributions within each signed region. [Regional omissions](../results/supplementary/region_omissions.csv) retain equal stock weights for remaining observations. The original [sector-balanced omissions](../results/supplementary/leave_one_out.csv) separately reweight surviving companies within each sector.
+- Influence (local `supplementary/influence.csv`) ranks absolute contributions within each signed region. Regional omissions (local `supplementary/region_omissions.csv`) retain equal stock weights for remaining observations. The original sector-balanced omissions (local `supplementary/leave_one_out.csv`) separately reweight surviving companies within each sector.
 
 ## Uncertainty
 
@@ -65,7 +67,7 @@ The [bootstrap](../src/validation.py) averages contributions across stocks by da
 
 [Magnitude intervals](../results/supplementary/magnitude_intervals.csv) resample the same dates for all ten deciles and all three bands. They estimate contributions per overall stock-day, including zeros outside a band. The small minus large difference and the sum excluding small moves are computed on the same resampled dates. Interval endpoints are pointwise and do not account for exploratory selection of the bands.
 
-For each replicate, compute regional differences and the pooled center fraction before taking 2.5th and 97.5th percentiles. [Regional intervals](../results/supplementary/region_intervals.csv) and [original intervals](../results/supplementary/block_intervals.csv) preserve common shocks and some short-run dependence. They condition on the selected stocks, trained parameters and cutoffs. They assume representative date blocks and have no simultaneous coverage adjustment.
+For each replicate, compute regional differences and the pooled center fraction before taking 2.5th and 97.5th percentiles. [Regional intervals](../results/supplementary/region_intervals.csv) and original intervals (local `supplementary/block_intervals.csv`) preserve common shocks and some short-run dependence. They condition on the selected stocks, trained parameters and cutoffs. They assume representative date blocks and have no simultaneous coverage adjustment.
 
 ## Appendix · Numerical estimation conventions
 
