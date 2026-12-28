@@ -1,6 +1,6 @@
 # Offline inputs
 
-The project uses historical daily adjusted closes from Yahoo Finance. The original source restrictions apply. Keep the raw quotes, provider responses and individual daily returns private. Git contains aggregate estimates, diagnostics and hashes. A fresh clone needs authorized local copies of the exact price snapshots. Repeating a query may produce different metadata, revisions or adjustments.
+The project uses historical daily adjusted closes from Yahoo Finance. The original source restrictions apply. Keep the raw quotes, provider responses and individual daily returns private. Git contains aggregate estimates, diagnostics and hashes. Rebuilding the study requires the local runner and authorized copies of the exact price snapshots. Repeating a query may produce different metadata, revisions or adjustments.
 
 ## Required files
 
@@ -11,7 +11,7 @@ The project uses historical daily adjusted closes from Yahoo Finance. The origin
 | `robustness/{symbol}.json` | 31 complete Yahoo chart responses, one per additional symbol | [Paths and hashes](robustness.sha256) |
 | [fits.csv](fits.csv) | Frozen training parameters extracted at full precision from the original model performance file | [Estimation hashes](estimation.sha256) |
 
-The [original optimizer record](../results/supplementary/optimization.csv) is also a frozen input. Preserve line endings and filenames. Run `python reproduce.py` at the repository root to verify inputs and rebuild outputs. Paths in SHA256SUMS are relative to this folder. The two other manifests use repository-relative paths.
+The [original optimizer record](../results/supplementary/optimization.csv) is also a frozen input. Preserve line endings and filenames. The local study runner verifies the inputs and rebuilds the outputs. Paths in SHA256SUMS are relative to this folder. The two other manifests use repository-relative paths.
 
 ## Provenance and checks
 

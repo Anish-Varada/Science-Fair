@@ -2,7 +2,7 @@
 
 ## Sample and dates
 
-Local table paths are relative to `results/` after running `python reproduce.py`.
+Local table paths are relative to `results/` after running the local study script.
 
 The local manifest (`tables/asset_manifest.csv`) identifies three deliberately selected companies per GICS sector, 33 in all. The classification reference date is July 30, 2025. The selection was retrospective and may reflect survivorship bias. Separate stress and benchmark rows are retained for historical verification only. All regional calculations, rankings, figure selections, cutoffs between volatility groups and main averages use the 33 core stocks.
 
@@ -17,7 +17,7 @@ The training sample standard deviation (divisor 1,399) determines volatility ter
 
 ## Fixed parameters and scores
 
-The [frozen fits](../data/fits.csv) are the full-precision training estimates recorded at commit `bab5f2a`. The original GBM likelihood uses divisor 1,400. Merton’s five parameters maximize the numerical mixture log likelihood over the original candidate fits. The [archived searches](../results/supplementary/optimization.csv) include eight free-rate starts per asset, plus fixed-rate diagnostics. Each run of `python reproduce.py` checks the estimates against training moments and the best converged free or zero-rate training likelihood. No parameter is reoptimized.
+The [frozen fits](../data/fits.csv) are the full-precision training estimates recorded at commit `bab5f2a`. The original GBM likelihood uses divisor 1,400. Merton’s five parameters maximize the numerical mixture log likelihood over the original candidate fits. The [archived searches](../results/supplementary/optimization.csv) include eight free-rate starts per asset, plus fixed-rate diagnostics. The local study script checks the estimates against training moments and the best converged free or zero-rate training likelihood. No parameter is reoptimized.
 
 Daily log gains use natural logarithms of densities in decimal return units. A common change of units cancels in their difference. For each stock define $u_q$ by linear interpolation of the training absolute returns at $q=0.90,0.95,0.99$. Strict exceedances count as events. Equality stays ordinary. The [calibration table](../results/tables/extreme_calibration.csv) contains probability errors and the separate Bernoulli and conditional score terms for all three cutoffs.
 
