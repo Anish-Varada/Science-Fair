@@ -11,16 +11,17 @@ Merton earned a higher held-out log score for **32 of 33 stocks**. All 11 sector
 
 ## 2. Which observations supplied the improvement?
 
-We grouped test returns by their absolute size relative to each stock’s 1,400 training returns. The median and 90th percentile separate small, intermediate and large moves. We chose this three-way split and examined deciles **after seeing earlier results on the overlapping December window**. These are exploratory findings.
+We fixed the 50th, 90th and 99th percentile cutoffs for each stock before grouping the test scores, using only its 1,400 training absolute log returns. The fourth bin was introduced after reviewing the earlier three-bin results. This is an exploratory reanalysis of the same test period.
 
-| Size | Stock-days | Summed gain | Mean within band | Per stock-day | 95% interval per stock-day | Merton wins |
-|---|---:|---:|---:|---:|---:|---:|
-| Small | 5,787 | +1,553.61 | +0.2685 | +0.1345 | +0.1291 to +0.1401 | 33/33 |
-| Intermediate | 4,802 | −463.72 | −0.0966 | −0.0401 | −0.0445 to −0.0356 | 1/33 |
-| Large | 961 | −136.69 | −0.1422 | −0.0118 | −0.0299 to +0.0012 | 8/33 |
-| Overall | 11,550 | +953.20 | +0.0825 | +0.0825 | +0.0600 to +0.0993 | 32/33 |
+| Size | Returns | Mean LLR per return | 95% bootstrap interval for mean | Total LLR | Per stock-day |
+|---|---:|---:|---:|---:|---:|
+| Small (below 50th) | 5,787 | +0.2685 | +0.2670 to +0.2700 | +1,553.61 | +0.1345 |
+| Intermediate (50th through 90th) | 4,802 | −0.0966 | −0.1055 to −0.0873 | −463.72 | −0.0401 |
+| Large (above 90th through 99th) | 902 | −0.6305 | −0.6734 to −0.5878 | −568.70 | −0.0492 |
+| Extreme (above 99th) | 59 | +7.3222 | +4.9024 to +8.6450 | +432.01 | +0.0374 |
+| Overall | 11,550 | +0.0825 | +0.0600 to +0.0993 | +953.20 | +0.0825 |
 
-The within-band mean measures the score on a typical observation in that band. The per-stock-day column multiplies that mean by the band’s observed frequency. Contributions add before rounding. Intermediate moves were more than four times as frequent as large moves and cost Merton more in total.
+Each total equals the count times the unrounded mean. Figure 3 divides each total by all 11,550 stock-days. The 59 extreme returns had the largest mean gain, but the 5,787 small returns supplied 3.6 times as much total gain. Only 20 stocks had extreme observations. The ten largest absolute scores accounted for 53.4% of that bin’s gain.
 
 **Small moves supplied more than the entire net gain.** Removing just their scores left −600.41 log units, or −0.0520 per original stock-day (95% interval −0.0717 to −0.0369). Only two stocks still favored Merton. This calculation keeps every fitted parameter and the original denominator fixed.
 
@@ -30,11 +31,11 @@ The within-band mean measures the score on a typical observation in that band. T
 
 ![Daily contributions and Merton wins in each decile](../figures/main/04_deciles.png)
 
-The advantage extended past the median. In the 50th–60th band, Merton led for all 33 companies, then for 23 in the 60th–70th band. GBM led for all 33 in both the 70th–80th and 80th–90th bands. The largest aggregate loss came in the **80th–90th band** (−0.0441 per stock-day). In the top decile, a few very large gains reduced the net loss. Its interval includes zero.
+The advantage extended past the median. In the 50th–60th band, Merton led for all 33 companies, then for 23 in the 60th–70th band. GBM led for all 33 in both the 70th–80th and 80th–90th bands. The largest aggregate loss came in the **80th–90th band** (−0.0441 per stock-day). In the top decile, a few very large gains reduced the net loss. The combined top-decile contribution of −0.0118 per stock-day was **not statistically significant** (95% interval −0.0299 to +0.0012).
 
-Moving the small cutoff to the 40th or 60th percentile left 33 positive small-band sums. Intermediate wins changed to six and zero, respectively. With five-, ten- and twenty-day blocks, the small interval stayed positive, the intermediate interval stayed negative and the large interval spanned zero. The intervals in Figures 3–5 are pointwise 95% intervals from synchronized five-day blocks. The ten comparisons use the same companies and dates.
+Moving the small cutoff to the 40th or 60th percentile left 33 positive small-band sums. Intermediate wins changed to six and zero, respectively. With five-, ten- and twenty-day blocks, the small interval stayed positive, the intermediate interval stayed negative and the large interval stayed negative and the extreme interval stayed positive. The intervals in Figures 3–5 are pointwise 95% intervals from synchronized five-day blocks. The ten comparisons use the same companies and dates.
 
-Omitting each stock in turn left the small contribution between +0.1313 and +0.1362. The ten largest absolute scores in the band accounted for 0.32% of its total absolute score, compared with 20.1% for large moves. The small contribution was positive across all three training volatility groups. Only the higher-volatility group showed a positive large contribution.
+Omitting each stock in turn left the small contribution between +0.1313 and +0.1362. The ten largest absolute scores in the band accounted for 0.32% of its total absolute score, compared with 3.28% for large moves and 53.4% for extreme moves. The small contribution was positive across all three training volatility groups.
 
 [Cutoff sensitivity and influence checks](methodology.md#return-size-comes-from-the-training-data)
 
@@ -69,21 +70,21 @@ The center exceeded the tails by +0.1112 per stock-day (95% interval +0.0964 to 
 
 ### How the two partitions fit together
 
-Columns group observations by historical size. Rows describe the fitted curves. Each cell gives the count and summed gain.
+The crossings explain the scores after the size groups are fixed. Each cell gives a count and the percentage of its column.
 
-| Fitted region | Small | Intermediate | Large |
-|---|---:|---:|---:|
-| Center | 5,787 · +1,553.61 | 2,107 · +236.13 | 0 · 0 |
-| Shoulders | 0 · 0 | 2,695 · −699.85 | 810 · −641.66 |
-| Far tails | 0 · 0 | 0 · 0 | 151 · +504.97 |
+| Fitted region | Small | Intermediate | Large | Extreme |
+|---|---:|---:|---:|---:|
+| Center | 5,787 (100%) | 2,107 (43.88%) | 0 | 0 |
+| Shoulders | 0 | 2,695 (56.12%) | 810 (89.80%) | 0 |
+| Far tails | 0 | 0 | 92 (10.20%) | 59 (100%) |
 
 **How much was predictable before scoring?** For each of the 33 stocks, the training median of absolute returns was closer to zero than both inner crossings. Every possible small move therefore favored Merton. Likewise, the entire 80th–90th band lay on the shoulders for all 33 stocks. These relationships emerged from the fitted curves and training data. The 33 positive small-band sums follow whenever each stock has a small observation. They should not be counted as 33 independent confirmations of the hypothesis.
 
-The empirical question was whether enough small moves occurred to outweigh losses elsewhere. There were 2,107 intermediate moves inside the center, which explains why ignoring the entire center leaves fewer winning stocks than ignoring just small moves. Among large moves, **810 of 961 (84.3%)** landed on the shoulders. Their losses outweighed the gains from 151 far-tail observations.
+The empirical question was whether enough small moves occurred to outweigh losses elsewhere. There were 2,107 intermediate moves inside the center, which explains why ignoring the entire center leaves fewer winning stocks than ignoring just small moves. The 810 large returns on the shoulders cost Merton 641.66 log units. The 92 large returns in the far tails recovered 72.96. All 59 extreme returns fell in the far tails, adding 432.01.
 
-Combining the first two columns recovers the original ordinary contribution of +0.0944 per stock-day. The last column recovers the original 90th-percentile exceedance contribution of −0.0118.
+The first two columns recover the original ordinary contribution of +0.0944 per stock-day. The last two together recover the 90th-percentile exceedance contribution of −0.0118.
 
-[Nine joint cells](../results/tables/magnitude_regions.csv) · [Cutoffs and crossings](../results/supplementary/training_deciles.csv)
+[Joint counts, fractions and scores](../results/tables/magnitude_regions.csv) · [Cutoffs and crossings](../results/supplementary/training_deciles.csv)
 
 ### Which stocks and observations mattered?
 
@@ -113,12 +114,25 @@ A daily log score evaluates density at the observed return. A threshold forecast
 
 Errors are percentage points. At the 99th cutoff, thirteen stocks had zero exceedances. A single additional event changes the measured rate by 0.286 percentage points. The frequency comparison is sensitive to sparse counts and the scoring rule.
 
-Intel illustrates the distinction. At the 90th cutoff Merton expected about 35 extremes and GBM about 58. There were 106. Merton lost 36.25 log units on occurrence but gained 135.66 within the two categories, for a net gain of 99.41.
+Intel illustrates the distinction. At the 90th cutoff Merton expected about 35 exceedances and GBM about 58. There were 106. Merton lost 36.25 log units on occurrence but gained 135.66 within the two categories, for a net gain of 99.41.
 
 [Figure 6 · Frequency errors](../figures/main/06_extreme_calibration.png) · [Probabilities and event scores](../results/tables/extreme_calibration.csv)
 
-## 6. Impact and limits
+## 6. Training-window sensitivity
 
-For full-distribution modeling, repeated small gains can drive model choice. For monitoring, compare the predicted and observed event rate at the threshold actually used. A risk evaluation focused on losses needs evidence about downside probability and severity. This study combines gains and losses and cannot certify either downside measure.
+Both windows end June 10, 2025 and score the same 350 test dates. The shorter window starts June 17, 2021. We refit both models and recomputed all cutoffs using only its 1,000 training days. The primary row uses the original fits.
+
+| Training / test | Mean LLR | Stocks with positive totals | Small total | Intermediate total | Large total | Extreme total | Net LLR |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **1,400 / 350 (primary)** | +0.0825 | 32/33 | +1,553.61 | −463.72 | −568.70 | +432.01 | +953.20 |
+| 1,000 / 350 | +0.0578 | 30/33 | +1,020.60 | −538.28 | −399.88 | +585.31 | +667.75 |
+
+Small returns supplied the largest gain in both windows. All 11 sectors had positive overall sums in both. The shorter training period classified 108 returns as extreme versus 59 in the primary analysis. The shared test dates make this a sensitivity check. We skipped 1,800 training days because the 2,150 required returns exceed the available 1,750 per stock.
+
+[Full likelihoods and sector summaries](../results/training_windows.csv) · [Separate script](../training_windows.py)
+
+## 7. Impact and limits
+
+Small returns drove the overall improvement in both training windows. Extreme returns gave Merton the largest average gain per observation, but their rarity limited their total contribution. GBM scored higher on average for intermediate and large returns. For monitoring, compare the predicted and observed event rate at the threshold actually used. A risk evaluation focused on losses needs evidence about downside probability and severity. This study combines gains and losses and cannot certify either downside measure.
 
 Both fixed models assign the same probability every day for a given stock and cutoff. Neither adapts its forecast to recent shocks or identifies when events will cluster. The selected companies share calendar dates, and the intervals condition on the fitted parameters. The evidence supports central concentration as the main source of the observed gain in this sample. It cannot establish a universal advantage or isolate a causal effect of adding jumps.

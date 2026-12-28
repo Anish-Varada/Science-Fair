@@ -25,17 +25,16 @@ Daily log gains use natural logarithms of densities in decimal return units. A c
 
 ## Return size comes from the training data
 
-The primary presentation uses three bands. Their boundaries are **study definitions**. We developed this breakdown and the decile analysis after examining the earlier scores. The specific cutoff values come only from the 1,400 training returns. The evaluation is exploratory because the earlier test period overlaps this one.
+For each stock, compute the empirical quantiles $u_q$ of its 1,400 absolute daily training log returns by linear interpolation. The four-bin reanalysis fixes the boundaries before grouping test scores. We chose the split after examining the earlier three-bin results. The cutoffs use training returns alone.
 
-For each company, take the absolute daily log returns in training. Compute nine empirical quantiles $u_q$ at multiples of 0.10 from 0.10 to 0.90. Interpolate adjacent order statistics at zero-based position $1399q$. Assign a test observation to decile $1+\sum_q \mathbf{1}\{|r|>u_q\}$. Equality stays in the lower band. The first and last bins extend to zero and infinity, respectively. Test counts can differ across bins.
+| Size | Absolute test log return |
+|---|---|
+| Small | $\lvert r\rvert < u_{0.50}$ |
+| Intermediate | $u_{0.50} \le \lvert r\rvert \le u_{0.90}$ |
+| Large | $u_{0.90} < \lvert r\rvert \le u_{0.99}$ |
+| Extreme | $\lvert r\rvert > u_{0.99}$ |
 
-| Size | Absolute log return | Deciles |
-|---|---|---|
-| Small | At or below the training median | 1–5 |
-| Intermediate | Above the median through the 90th percentile | 6–9 |
-| Large | Above the 90th percentile | 10 |
-
-We chose the median to separate the lower half of historical magnitudes and retained the original upper decile for comparability. The sensitivity table (local `supplementary/magnitude_sensitivity.csv`) moves only the lower cutoff to the 40th or 60th percentile. The original ordinary group combines small and intermediate observations. Its extreme group equals the large band.
+The separate decile analysis uses training quantiles from 0.10 through 0.90 in increments of 0.10, assigning ties to the lower decile. No test returns tied the three size cutoffs. Sensitivity checks move the small boundary to the 40th or 60th percentile. The original 90th-percentile event includes both large and extreme returns.
 
 The [implementation](../src/magnitude.py) reports [bands](../results/tables/magnitude.csv) and deciles (local `tables/deciles.csv`) for each stock, sector, volatility group and the full sample. A win means a strictly positive stock sum in that band. Zero and empty sums count for neither model. The `daily` column divides by all group stock-days, while `within` divides by the band count. Influence checks (local `supplementary/magnitude_influence.csv`) omit one stock at a time and measure the ten largest absolute scores as a fraction of the band’s total absolute score. The `without_small` row keeps the original denominator.
 
@@ -56,9 +55,9 @@ These are floating-point checks of the numerical mixture within the stated windo
 
 For $c_1<c_2<c_3<c_4$, the center spans $[c_2,c_3)$, the two shoulders span $[c_1,c_2)$ and $[c_3,c_4)$, and the far tails contain the remainder. Exact boundaries go to the right and retain their near-zero scores. No test observation equaled a root.
 
-The [training cutoffs](../results/supplementary/training_deciles.csv) and crossing locations let us check whether a whole band favors one model before counting test cases. The [nine joint cells](../results/tables/magnitude_regions.csv) then show the actual counts and gains. In the tables, `band=intermediate` describes a percentile range. The original label `region=intermediate` describes the two shoulders between density crossings. These columns have different definitions.
+The [training cutoffs](../results/supplementary/training_deciles.csv) and crossing locations let us check whether a whole band favors one model before counting test cases. The [twelve joint cells](../results/tables/magnitude_regions.csv) then show the actual counts and gains. In the tables, `band=intermediate` describes a percentile range. The original label `region=intermediate` describes the two shoulders between density crossings. These columns have different definitions.
 
-- Regions (local `tables/regions.csv`) and [joint cells](../results/tables/magnitude_regions.csv) report counts, percent of all observations, summed gain, contribution per overall stock-day and mean within the cell. Empty conditional means are blank. The tests reconstruct the original ordinary and extreme totals by combining the small and intermediate columns and retaining the large column.
+- Regions (local `tables/regions.csv`) and [joint cells](../results/tables/magnitude_regions.csv) report counts, fraction within each band, percent of all observations, summed gain, contribution per overall stock-day and mean within the cell. Empty conditional means are blank. The tests reconstruct the original ordinary and extreme totals by combining the small and intermediate columns and combining the large and extreme columns.
 - Stock (local `tables/region_stocks.csv`) and group (local `tables/region_groups.csv`) summaries use sums. The center and offset shares divide by combined center and far-tail gain. Gross sums at or below $10^{-10}$ yield blank ratios. Stock means omit undefined shares. Exclusions subtract region totals without changing parameters or rescaling.
 - With equal windows, dividing a group sum by $350$ times its number of stocks equals the mean of individual daily contributions. The balanced sector and stock means coincide in the full study. Pooled fractions and mean stock fractions generally differ.
 - Influence (local `supplementary/influence.csv`) ranks absolute contributions within each signed region. Regional omissions (local `supplementary/region_omissions.csv`) retain equal stock weights for remaining observations. The original sector-balanced omissions (local `supplementary/leave_one_out.csv`) separately reweight surviving companies within each sector.
@@ -67,7 +66,7 @@ The [training cutoffs](../results/supplementary/training_deciles.csv) and crossi
 
 The [bootstrap](../src/validation.py) averages contributions across stocks by date, then samples overlapping contiguous date blocks with replacement. All stocks and regions use the same draws. Blocks never wrap. Concatenation stops at 350 dates, trimming the last block. NumPy uses the seed sequence `[20261221, 350, block_length]` for 2,000 replicates per length. Five days is primary, with ten and twenty for sensitivity.
 
-[Magnitude intervals](../results/supplementary/magnitude_intervals.csv) resample the same dates for all ten deciles and all three bands. They estimate contributions per overall stock-day, including zeros outside a band. The small minus large difference and the sum excluding small moves are computed on the same resampled dates. Interval endpoints are pointwise and do not account for exploratory selection of the bands.
+[Magnitude intervals](../results/supplementary/magnitude_intervals.csv) resample the same dates for all ten deciles and all four bands. They estimate contributions per overall stock-day, including zeros outside a band. For each band, the within-band mean divides the resampled sum by its resampled count. The columns `within_low` and `within_high` report the 95% interval for that mean, with `within_valid` counting nonempty draws. The small minus large difference and the sum excluding small moves are computed on the same resampled dates. Interval endpoints are pointwise and do not account for exploratory selection of the bands.
 
 For each replicate, compute regional differences and the pooled center fraction before taking 2.5th and 97.5th percentiles. [Regional intervals](../results/supplementary/region_intervals.csv) and original intervals (local `supplementary/block_intervals.csv`) preserve common shocks and some short-run dependence. They condition on the selected stocks, trained parameters and cutoffs. They assume representative date blocks and have no simultaneous coverage adjustment.
 

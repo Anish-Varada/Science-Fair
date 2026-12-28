@@ -95,15 +95,15 @@ Thus both frequency and average size matter. An empty set contributes zero with 
 
 ### Size bands and fitted density regions
 
-Let $S,B,L$ denote the small, intermediate and large bands of absolute returns formed from the [training percentiles](methodology.md). Write $D_j$ for the summed gain in training decile $j$ evaluated on test observations. Additivity gives
+Let $S,B,L,X$ denote the small, intermediate, large and extreme bands of absolute returns formed from the [training percentiles](methodology.md). Write $D_j$ for the summed gain in training decile $j$ evaluated on test observations. Additivity gives
 
 $$
-D=D_S+D_B+D_L=\sum_{j=1}^5 D_j+\sum_{j=6}^9 D_j+D_{10}.
+D=D_S+D_B+D_L+D_X=\sum_{j=1}^5 D_j+\sum_{j=6}^9 D_j+D_{10}.
 $$
 
-The original ordinary and extreme totals are $D_O=D_S+D_B$ and $D_E=D_L$ at the 90th cutoff. Separately, the four ordered fitted crossings $c_1<c_2<0<c_3<c_4$ define a center $C$, two shoulders $I$ and far tails $F$. For the observed signs, $D_C+D_F$ is gross positive gain, and the fraction offset by shoulder losses is $-D_I/(D_C+D_F)$. The center share is $D_C/(D_C+D_F)$. Both ratios are undefined when gross gain vanishes.
+The original ordinary and exceedance totals are $D_O=D_S+D_B$ and $D_E=D_L+D_X=D_{10}$ at the 90th cutoff. Separately, the four ordered fitted crossings $c_1<c_2<0<c_3<c_4$ define a center $C$, two shoulders $I$ and far tails $F$. For the observed signs, $D_C+D_F$ is gross positive gain, and the fraction offset by shoulder losses is $-D_I/(D_C+D_F)$. The center share is $D_C/(D_C+D_F)$. Both ratios are undefined when gross gain vanishes.
 
-Each size band splits across the three fitted regions. For example, $D_B=D_{B\cap C}+D_{B\cap I}+D_{B\cap F}$. Summing the nine cells in either direction gives the same $D$.
+Each size band splits across the three fitted regions. For example, $D_B=D_{B\cap C}+D_{B\cap I}+D_{B\cap F}$. Summing the twelve cells in either direction gives the same $D$.
 
 **What can the fits determine by themselves?** Let $u_q$ be the training quantile of absolute returns. If $u_{0.50}<\min(-c_2,c_3)$, the whole interval $[-u_{0.50},u_{0.50}]$ lies inside the center. Every small return then has positive gain. Similarly, if
 

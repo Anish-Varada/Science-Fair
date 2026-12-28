@@ -66,9 +66,11 @@ def contributions(ax, rows, labels, key):
 
 def magnitude_figure(folder, bands, bounds):
     fig, ax = plt.subplots()
-    labels = [f"{name.title()}\n{row['merton_wins']}/33 wins" for name, row in bands.items()]
+    ranges = ("Below 50th", "50th–90th", "90th–99th", "Above 99th")
+    labels = [f"{name.title()}\n{cutoff}" for name, cutoff in zip(bands, ranges, strict=True)]
     contributions(ax, [bounds[name] for name in bands], labels, "daily")
     ax.set_title("Return magnitude (Merton minus GBM)")
+    ax.set_xlabel("Training percentiles of absolute returns (95% block intervals)")
     finish(fig, folder, "03_magnitude")
 
 

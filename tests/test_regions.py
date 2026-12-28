@@ -93,7 +93,7 @@ class RegionChecks(unittest.TestCase):
             for k, region in enumerate(regions.REGIONS):
                 for flag, category in enumerate(("ordinary", "extreme", None)):
                     if category:
-                        bands = ["large"] if flag else ["small", "intermediate"]
+                        bands = ["large", "extreme"] if flag else ["small", "intermediate"]
                         cells = [joint[s, region, band] for band in bands]
                         row = {k: sum(float(cell[k]) for cell in cells)
                                for k in ("count", "pct", "gain", "daily")}
@@ -112,7 +112,8 @@ class RegionChecks(unittest.TestCase):
             for flag, key in enumerate(("ordinary_sum", "extreme_sum")):
                 self.assertAlmostEqual(d[hit == flag].sum(), float(self.parts[s][key]), places=10)
         assert_array_equal(np.count_nonzero(self.daily, axis=(0, 1)), [7894, 3505, 151])
-        self.assertEqual(int(joint["All", "intermediate", "large"]["count"]), 810)
+        self.assertEqual(sum(int(joint["All", "intermediate", b]["count"])
+                             for b in ("large", "extreme")), 810)
 
     def test_aggregate_and_synchronized_intervals(self):
         c, i, t = self.daily.sum(axis=1).T
