@@ -100,6 +100,36 @@ def check_data(root=ROOT):
             raise ValueError(f"{name} missing or changed. See data/README.md for the frozen input requirements.")
 
 
+def earlier_returns(stock, calendar, existing):
+    """Join at the shared close using within-snapshot ratios, never mixed prices."""
+    path = DATA / "earlier" / f"{stock}.json"
+    record = json.loads(path.read_bytes())["chart"]["result"][0]
+    if record["meta"]["symbol"] != stock or record["meta"]["currency"] != "USD":
+        raise ValueError(f"Unexpected earlier series for {stock}")
+    days = np.array([datetime.fromtimestamp(t, timezone.utc).date()
+                     for t in record["timestamp"]], dtype="datetime64[D]")
+    adj = np.array(record["indicators"]["adjclose"][0]["adjclose"], float)
+    close = np.array(record["indicators"]["quote"][0]["close"], float)
+    if not np.all(np.isfinite([adj, close])) or np.any(adj <= 0) or np.any(close <= 0):
+        raise ValueError(f"Invalid earlier prices for {stock}")
+    expected = np.arange("2019-11-12", "2020-01-03", dtype="datetime64[D]")
+    expected = expected[np.is_busday(expected, holidays=["2019-11-28", "2019-12-25", "2020-01-01"])]
+    start = np.searchsorted(days, expected[0])
+    join = start + len(expected) - 1
+    assert_array_equal(days[start:join+1], expected)
+    assert_array_equal(days[join:].astype(str), calendar[:len(days)-join])
+    changes = np.log(adj[1:]/adj[:-1])
+    assert len(changes[join:]) == 8
+    np.testing.assert_allclose(changes[join:], existing[:8], atol=2e-6, rtol=0, err_msg=stock)
+    dividends = np.zeros(len(days))
+    for event in record.get("events", {}).get("dividends", {}).values():
+        date = datetime.fromtimestamp(event["date"], timezone.utc).date()
+        dividends[days == np.datetime64(date)] += event["amount"]
+    check = np.log(close[1:]/(close[:-1]-dividends[1:]))
+    np.testing.assert_allclose(changes[start:join], check[start:join], atol=2e-6, rtol=0, err_msg=stock)
+    return expected[1:], changes[start:join]
+
+
 def panel():
     """Check raw files, session dates, corporate actions and adjusted price ratios."""
     check_data()
@@ -158,7 +188,19 @@ def panel():
                           action_factors=" | ".join(f"{d} {f:g}" for d, f in zip(days, splits) if f != 1),
                           max_adjustment_error=residual.max(),
                           abs_log_move_ge_20pct=" | ".join(dates[abs(r) >= .20].astype(str))))
-    return dates, returns, audit
+    # Audit the complete snapshot, then restrict the analysis to the chosen endpoint.
+    end = np.searchsorted(dates, np.datetime64("2026-10-30"), side="right")
+    entries = (DATA / "earlier.sha256").read_text().splitlines()
+    if {entry.split()[1] for entry in entries} != {f"data/earlier/{s}.json" for s in ROLES}:
+        raise ValueError("Unexpected earlier snapshot list")
+    for entry in entries:
+        sha, name = entry.split()
+        if digest(ROOT / name) != sha:
+            raise ValueError(f"Changed historical input {name}")
+    for stock, x in returns.items():
+        early_dates, early = earlier_returns(stock, calendar, x)
+        returns[stock] = np.r_[early, x[:end]]
+    return np.r_[early_dates, dates[:end]], returns, audit
 
 
 def classify(training):

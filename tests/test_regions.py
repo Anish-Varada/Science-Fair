@@ -38,14 +38,14 @@ class RegionChecks(unittest.TestCase):
             cls.daily.append(np.column_stack([d*central, d*~(central|outer), d*outer]))
         cls.daily = np.array(cls.daily)
 
-    def test_original_scores(self):
+    def test_october_scores(self):
         core = study.read("tables/sector_summary")[-1]
-        for key, expected in (("merton_wins", 30), ("ordinary_positive", 33),
+        for key, expected in (("merton_wins", 32), ("ordinary_positive", 33),
                               ("extreme_positive", 8), ("merton_closer90", 28),
-                              ("merton_closer95", 16), ("merton_closer99", 8)):
+                              ("merton_closer95", 18), ("merton_closer99", 9)):
             self.assertEqual(int(core[key]), expected)
         assert_allclose([float(core[k]) for k in ("mean_gain", "ordinary_daily", "extreme_daily")],
-                        [.0769067523759576, .08908014310061592, -.012173390724658336],
+                        [0.08252825528395186, 0.09436269219262863, -0.011834436908676782],
                         atol=1e-12, rtol=0)
 
     def test_split_and_no_leakage(self):
@@ -111,12 +111,12 @@ class RegionChecks(unittest.TestCase):
                         self.assertEqual(row["within"], "")
             for flag, key in enumerate(("ordinary_sum", "extreme_sum")):
                 self.assertAlmostEqual(d[hit == flag].sum(), float(self.parts[s][key]), places=10)
-        assert_array_equal(np.count_nonzero(self.daily, axis=(0, 1)), [7754, 3625, 171])
-        self.assertEqual(int(joint["All", "intermediate", "large"]["count"]), 887)
+        assert_array_equal(np.count_nonzero(self.daily, axis=(0, 1)), [7894, 3505, 151])
+        self.assertEqual(int(joint["All", "intermediate", "large"]["count"]), 810)
 
     def test_aggregate_and_synchronized_intervals(self):
         c, i, t = self.daily.sum(axis=1).T
-        assert_array_equal([sum(c > t), sum(i+t > 0), sum(c+i > 0)], [30, 2, 21])
+        assert_array_equal([sum(c > t), sum(i+t > 0), sum(c+i > 0)], [31, 1, 24])
         row = study.read("tables/region_groups")[0]
         self.assertAlmostEqual(float(row["center_share"]), c.sum()/(c+t).sum())
         self.assertAlmostEqual(float(row["stock_mean_share"]), np.mean(c/(c+t)))

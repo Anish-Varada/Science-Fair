@@ -42,7 +42,7 @@ class StudyChecks(unittest.TestCase):
         self.assertEqual(self.panel.keys()-r.CORE.keys(), {"GME", "SPY"})
         self.assertEqual(list(self.manifest), list(self.panel))
         assert_array_equal(self.dates[[0,1399,1400,-1]].astype(str),
-                           ["2020-01-03", "2025-07-30", "2025-07-31", "2026-12-18"])
+                           ["2019-11-13", "2025-06-10", "2025-06-11", "2026-10-30"])
         ordered = sorted(r.CORE, key=lambda s: self.panel[s][:1400].std())
         for i, s in enumerate(ordered):
             self.assertEqual(self.manifest[s]["volatility"], r.GROUPS[i//11])

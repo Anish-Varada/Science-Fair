@@ -158,7 +158,7 @@ def analyze():
     (OUT/"supplementary").mkdir(parents=True, exist_ok=True)
     dates, panel_data, audit = panel()
     assert_array_equal(dates[[0, 1399, 1400, -1]].astype(str),
-                       ["2020-01-03", "2025-07-30", "2025-07-31", "2026-12-18"])
+                       ["2019-11-13", "2025-06-10", "2025-06-11", "2026-10-30"])
     training = {s: x[:1400] for s, x in panel_data.items()}
     manifest, _ = classify(training)
     models = fitted(training)

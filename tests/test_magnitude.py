@@ -57,8 +57,8 @@ class MagnitudeChecks(unittest.TestCase):
                 self.assertEqual(int(row["merton_wins"]), ((self.d*mask).sum(axis=1) > 0).sum())
                 self.assertAlmostEqual(float(row["daily"]), (self.d*mask).mean())
             self.assertAlmostEqual(sum(float(rows["All", k]["daily"]) for k in labels),
-                                   .0769067523759576, places=12)
-        assert_array_equal([m.sum() for m in sizes], [5663, 4829, 1058])
+                                   0.08252825528395186, places=12)
+        assert_array_equal([m.sum() for m in sizes], [5787, 4802, 961])
         assert_array_equal([((self.d*m).sum(axis=1) > 0).sum() for m in bins],
                            [33, 33, 33, 33, 33, 33, 23, 0, 0, 8])
 

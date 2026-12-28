@@ -5,7 +5,7 @@ from scipy.optimize import minimize
 from scipy.special import gammaln, logsumexp, ndtr
 from scipy.stats import poisson
 
-TOL = 1e-14  # Maximum omitted Poisson probability, not a relative PDF error bound.
+TOL = 1e-17  # Keep additional terms for the extreme observations in the October window.
 
 
 def components(m, sigma, rate, mu_j, sigma_j):
@@ -14,7 +14,7 @@ def components(m, sigma, rate, mu_j, sigma_j):
         raise ValueError("Invalid diffusion scale, jump scale or intensity")
     if rate == 0:
         return np.array([0.]), np.array([m]), np.array([sigma**2])
-    k_max = int(poisson.isf(TOL, rate))
+    k_max = int(poisson.isf(1e-14, rate))
     while poisson.sf(k_max, rate) > TOL:
         k_max += 1
     k = np.arange(k_max + 1)
