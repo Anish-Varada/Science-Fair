@@ -69,7 +69,8 @@ def magnitude_figure(folder, bands, bounds):
     ranges = ("Below 50th", "50th–90th", "90th–99th", "Above 99th")
     labels = [f"{name.title()}\n{cutoff}" for name, cutoff in zip(bands, ranges, strict=True)]
     contributions(ax, [bounds[name] for name in bands], labels, "daily")
-    ax.set_title("Return magnitude (Merton minus GBM)")
+    ax.set_title("Contribution by return magnitude (Merton minus GBM)")
+    ax.set_ylabel("Contribution to overall gain per stock-day")
     ax.set_xlabel("Training percentiles of absolute returns (95% block intervals)")
     finish(fig, folder, "03_magnitude")
 
