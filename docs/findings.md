@@ -1,4 +1,6 @@
-# Where Merton gained likelihood
+# Primary period findings
+
+[Three-period comparison](../README.md)
 
 
 **October 30, 2026 cutoff.** This retrospective rerun was performed on December 27, 2026, after the original December 18 cutoff analysis. Both windows use 1,400 training and 350 test returns per stock. The 34-session shift changed the overall mean gain from +0.0769 to +0.0825 and the number of positive stocks from 30 to 32. The windows share 316 test dates. [Study design](methodology.md)
@@ -129,7 +131,7 @@ Both windows end June 10, 2025 and score the same 350 test dates. The shorter wi
 
 Small returns supplied the largest gain in both windows. All 11 sectors had positive overall sums in both. The shorter training period classified 108 returns as extreme versus 59 in the primary analysis. The shared test dates make this a sensitivity check. We skipped 1,800 training days because the 2,150 required returns exceed the available 1,750 per stock.
 
-[Full likelihoods and sector summaries](../results/training_windows.csv) · [Separate script](../training_windows.py)
+[Full likelihoods and sector summaries](../results/training_windows.csv) · [Separate script](../src/training_windows.py)
 
 ## 7. Impact and limits
 

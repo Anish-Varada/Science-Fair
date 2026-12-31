@@ -1,4 +1,4 @@
-"""Compare nested training windows on the same test dates. Run with python training_windows.py."""
+"""Compare nested training windows on the same test dates. Run with python -m src.training_windows."""
 
 import csv
 
